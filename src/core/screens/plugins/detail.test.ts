@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { metadataOf, toCatalogue, toRelease, type CapabilityReport, type ShippedLexicon } from "../../data/plugins";
+import { metadataOf, toCatalogue, toPreview, toRelease, type CapabilityReport, type LexiconHolder, type ShippedLexicon } from "../../data/plugins";
 import { h } from "../../dom/h";
 import { withDom } from "../../testing/dom";
 import { description, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
@@ -13,7 +13,7 @@ const report = (...declared: { name: string; risk: string; collections?: string[
   requiredByImports: [],
   undeclared: [],
 });
-const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: string | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy });
+const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: LexiconHolder | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy });
 
 describe("facts", () => {
   test("an older HappyView without the registry's fields shows what it has, and no stray zeros", () => {
@@ -69,7 +69,7 @@ describe("permissions", () => {
 describe("lexicons", () => {
   test("a lexicon another source holds says so, and names the holder once the instance does", () => {
     expect(text(lexiconsPanel({ lexicons: [lexicon("a.b.c", "held_elsewhere")], installed: true, recordScripts: [] }))).toContain("held by another source");
-    expect(text(lexiconsPanel({ lexicons: [lexicon("a.b.c", "held_elsewhere", "games")], installed: true, recordScripts: [] }))).toContain("held by games");
+    expect(text(lexiconsPanel({ lexicons: [lexicon("a.b.c", "held_elsewhere", { kind: "plugin", id: "games" })], installed: true, recordScripts: [] }))).toContain("held by games");
   });
 
   test("only a lexicon on this instance links to its page", () => {
@@ -123,5 +123,20 @@ describe("metadata", () => {
     expect(metadataOf(undefined, { languageId: "lua", extensions: ["lua"] })).toMatchObject({ languageId: "lua", extensions: ["lua"], license: null });
     const fromCatalogue = metadataOf({ license: "MIT", authors: [], keywords: [], namespace: null, languageId: "luau", extensions: ["luau"] }, { languageId: "lua", extensions: ["lua"] });
     expect(fromCatalogue).toMatchObject({ languageId: "luau", extensions: ["luau"], license: "MIT" });
+  });
+});
+
+describe("a lexicon's holder", () => {
+  test("names where it came from", () => {
+    const held = (heldBy: LexiconHolder) => text(lexiconsPanel({ lexicons: [lexicon("a.b.c", "held_elsewhere", heldBy)], installed: false, recordScripts: [] }));
+    expect(held({ kind: "manual" })).toContain("held, added by hand");
+    expect(held({ kind: "network" })).toContain("held, from the network");
+    expect(held({ kind: "project" })).toContain("held, from the project");
+  });
+
+  test("is read as the {kind, id} the instance sends, and any other shape as unknown", () => {
+    const shipped = (held_by: unknown) => ({ id: "a.b.c", lexicon_type: "record", status: "held_elsewhere", indexes: false, backfills: false, held_by });
+    const wire = { id: "x", name: "X", version: "1", plugin_type: "library", lexicons: [shipped({ kind: "plugin", id: "games" }), shipped({ kind: "manual" }), shipped("games"), shipped({ kind: "elsewhere" }), shipped(undefined)] };
+    expect(toPreview(wire as unknown as Parameters<typeof toPreview>[0]).lexicons.map((l) => l.heldBy)).toEqual([{ kind: "plugin", id: "games" }, { kind: "manual" }, null, null, null]);
   });
 });

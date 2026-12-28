@@ -1,4 +1,4 @@
-import { capabilitiesByRisk, NO_METADATA, type Capability, type CapabilityReport, type CataloguePlugin, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
+import { capabilitiesByRisk, NO_METADATA, type Capability, type CapabilityReport, type CataloguePlugin, type LexiconHolder, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
 import { badge } from "../../dom/bits";
 import { copyButton } from "../../dom/copy";
 import { fact, h, type Child } from "../../dom/h";
@@ -140,8 +140,17 @@ export function permissionsPanel({ report, allowedHosts, operatorHosts, secrets,
   ];
 }
 
+const FROM: Record<Exclude<LexiconHolder["kind"], "plugin">, string> = { manual: "added by hand", network: "from the network", project: "from the project" };
+
+/** Who holds a lexicon the plugin doesn't: `held by games`, `held, added by hand`. */
+const heldWords = (holder: LexiconHolder | null): string => {
+  if (!holder) return "held by another source";
+  if (holder.kind === "plugin") return `held by ${holder.id ?? "another plugin"}`;
+  return `held, ${FROM[holder.kind]}`;
+};
+
 const lexiconStanding = (l: ShippedLexicon, installed: boolean): HTMLElement => {
-  if (l.status === "held_elsewhere") return badge(l.heldBy ? `held by ${l.heldBy}` : "held by another source", "neutral");
+  if (l.status === "held_elsewhere") return badge(heldWords(l.heldBy), "neutral");
   if (l.status === "owned") return badge(installed ? "installed by it" : "already installed", "accent");
   return badge("installs it", "accent");
 };

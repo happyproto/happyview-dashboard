@@ -16,6 +16,9 @@ export type CapabilityReport = { declared: Capability[]; requiredByImports: Capa
 export type LifecycleState = "active" | "deprecated" | "unavailable" | "retired" | (string & {});
 export type SecretDefinition = { key: string; name: string; description: string | null };
 
+/** What holds a lexicon here other than the plugin: the deployed project, the operator, the network, or another plugin. */
+export type LexiconHolder = { kind: "project" | "manual" | "network" | "plugin"; id?: string };
+
 /** A lexicon a plugin ships, and what installing it does here: adds it, already owns it, or leaves it to the source that holds it. */
 export type ShippedLexicon = {
   id: string;
@@ -24,7 +27,7 @@ export type ShippedLexicon = {
   indexes: boolean;
   backfills: boolean;
   /** Who holds a `held_elsewhere` lexicon, where the instance says. */
-  heldBy: string | null;
+  heldBy: LexiconHolder | null;
 };
 
 /** What becomes of a lexicon a removed plugin installed: kept as the operator's own, or removed with its records. */
@@ -274,7 +277,7 @@ export function manifestUrlProblem(url: string): string | null {
 // Wire shapes and their mapping.
 
 type WireCap = { name: string; risk: string; description: string; collections?: string[]; hosts?: string[] };
-type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean; held_by?: string | null };
+type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean; held_by?: unknown };
 type WireReport = { declared?: WireCap[]; required_by_imports?: WireCap[]; undeclared?: string[] };
 type WireRelease = {
   version: string;
@@ -335,7 +338,7 @@ export const toReport = (r: WireReport | undefined): CapabilityReport => ({
   undeclared: r?.undeclared ?? [],
 });
 
-const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills, heldBy: l.held_by ?? null });
+const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills, heldBy: toHolder(l.held_by) });
 
 export const toRelease = (r: WireRelease): PluginRelease => ({
   version: r.version,
@@ -351,6 +354,16 @@ export const toRelease = (r: WireRelease): PluginRelease => ({
 
 /** The code HappyView refuses a plugin built for a newer release with. */
 export const INCOMPATIBLE = "IncompatibleHappyView";
+
+const HOLDER_KINDS: ReadonlySet<string> = new Set<LexiconHolder["kind"]>(["project", "manual", "network", "plugin"]);
+
+/** A lexicon's holder as the instance sends it, or null for any shape it doesn't. */
+export function toHolder(wire: unknown): LexiconHolder | null {
+  if (!wire || typeof wire !== "object") return null;
+  const { kind, id } = wire as { kind?: unknown; id?: unknown };
+  if (typeof kind !== "string" || !HOLDER_KINDS.has(kind)) return null;
+  return { kind: kind as LexiconHolder["kind"], ...(typeof id === "string" ? { id } : {}) };
+}
 
 const UNKNOWN_HOST_FUNCTION = /unknown host function import '([^']+)'/;
 
