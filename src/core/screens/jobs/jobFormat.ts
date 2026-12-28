@@ -24,6 +24,12 @@ export function isActive(job: Pick<Job, "status">): boolean {
   return ["pending", "running", "pausing", "paused", "cancelling"].includes(job.status);
 }
 
+/** A space hand-off is started again from its space, not retried as a job. */
+const HANDOFF = "happyview.handoff-space-did";
+
+/** Failed, and neither a backfill, which has its own retries, nor a hand-off. */
+export const retryable = (job: Pick<Job, "status" | "type" | "backfill">): boolean => job.status === "failed" && !job.backfill && job.type !== HANDOFF;
+
 /**
  * The progress a job reported, in a line: "812,004,221 of 1,292,879,745
  * (62%)" when it gives a count and a total, "1,637 processed" for a count

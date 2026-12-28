@@ -1720,6 +1720,18 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
       await request("POST", `${await jobRoute(id)}/resume`);
     },
 
+    async retryJob(id) {
+      try {
+        await request("POST", `/admin/jobs/${enc(id)}/retry`);
+      } catch (cause) {
+        // A release without the route has no body to name the job by.
+        if (cause instanceof AdminApiError && cause.status === 404 && !cause.code && cause.message === "The instance answered 404.") {
+          throw new AdminApiError("invalid", "Retrying a job needs a newer HappyView release.", { status: 404 });
+        }
+        throw cause;
+      }
+    },
+
     async countEvents(filter) {
       const params = new URLSearchParams(Object.entries(wirePurge(filter)));
       return (await request<{ count: number }>("GET", `/admin/events/count${params.size ? `?${params}` : ""}`)).count;

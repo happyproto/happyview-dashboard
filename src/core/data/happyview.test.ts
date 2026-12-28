@@ -951,3 +951,22 @@ describe("an internal error", () => {
     expect((refused as AdminApiError).message).toBe("Internal server error (00c0ffee00c0ffee)");
   });
 });
+
+describe("retrying a failed job", () => {
+  test("posts to the job's retry route", async () => {
+    const { api, calls } = fakeInstance({ "GET /admin/backfill": { body: [] }, "POST /admin/jobs/j%201/retry": { body: { status: "pending" } } });
+    await api.retryJob("j 1");
+    expect(calls.at(-1)).toEqual({ method: "POST", url: "/admin/jobs/j%201/retry", body: undefined });
+  });
+
+  test("a release without the route says it needs a newer one", async () => {
+    const send = async () => new Response(null, { status: 404 });
+    const api = createHappyViewAdapter({ send, defaultTokenCost: 3, extrasTimeoutMs: 50 });
+    await expect(api.retryJob("j1")).rejects.toThrow("Retrying a job needs a newer HappyView release.");
+  });
+
+  test("a job the instance can't find is still not found", async () => {
+    const { api } = fakeInstance({ "POST /admin/jobs/gone/retry": { status: 404, body: { error: "job not found" } } });
+    await expect(api.retryJob("gone")).rejects.toThrow("job not found");
+  });
+});
