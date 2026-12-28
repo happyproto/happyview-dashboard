@@ -1,0 +1,114 @@
+name: happyview-e2e
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: happyview
+      POSTGRES_PASSWORD: happyview
+      POSTGRES_DB: happyview_test
+    ports:
+      - "${E2E_POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - ./init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U happyview -d happyview_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  plc:
+    image: ghcr.io/happyproto/pds-test/plc:latest
+    environment:
+      DB_CREDS_JSON: '{"username":"happyview","password":"happyview","host":"postgres","port":"5432","database":"plc"}'
+      ENABLE_MIGRATIONS: "true"
+      DB_MIGRATE_CREDS_JSON: '{"username":"happyview","password":"happyview","host":"postgres","port":"5432","database":"plc"}'
+      PORT: "2582"
+    ports:
+      - "2582:2582"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  pds:
+    image: ghcr.io/happyproto/pds-test/tranquil:latest
+    environment:
+      DATABASE_URL: postgres://happyview:happyview@postgres:5432/pds
+      PLC_DIRECTORY_URL: http://plc:2582
+      TRANQUIL_PDS_ALLOW_INSECURE_SECRETS: "1"
+      DISABLE_RATE_LIMITING: "true"
+      DISABLE_ACCOUNT_VERIFICATION_GATE: "true"
+    volumes:
+      - ./pds.toml:/etc/tranquil-pds/config.toml:ro
+    ports:
+      - "3100:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      plc:
+        condition: service_started
+
+  caddy:
+    image: caddy:2-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    ports:
+      - "443:443"
+    networks:
+      default:
+        aliases:
+          - pds.localhost
+          - happyview.127-0-0-1.sslip.io
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /data/caddy/pki/authorities/local/root.crt"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+      start_period: 2s
+
+  # HAPPYVIEW_IMAGE is the instance under test, and DASHBOARD_DIST the
+  # embedded build it serves through STATIC_DIR.
+  happyview:
+    image: ${HAPPYVIEW_IMAGE:?set HAPPYVIEW_IMAGE to the HappyView image to test against}
+    user: root
+    entrypoint: ["/bin/sh", "/e2e-entrypoint.sh"]
+    environment:
+      DATABASE_URL: postgres://happyview:happyview@postgres:5432/happyview_test
+      PUBLIC_URL: https://happyview.127-0-0-1.sslip.io
+      HOST: 0.0.0.0
+      PORT: "3000"
+      PLC_URL: http://plc:2582
+      RELAY_URL: http://plc:2582
+      SESSION_SECRET: e2e-test-secret-that-is-at-least-32-bytes
+      TOKEN_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      JETSTREAM_URL: wss://jetstream1.us-east.bsky.network
+      TELEMETRY_COLLECTOR_URL: http://127.0.0.1:9/v1/snapshot
+      PLUGIN_REGISTRY_URL: ""
+      ALLOW_PRIVATE_DESTINATIONS: "true"
+      STATIC_DIR: /srv/static
+    ports:
+      - "3200:3000"
+    volumes:
+      - ./entrypoint.sh:/e2e-entrypoint.sh:ro
+      - caddy_data:/caddy-data:ro
+      - ./lua-plugin:/app/plugins/lua:ro
+      - ${DASHBOARD_DIST:-../../dist/embedded}:/srv/static:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      plc:
+        condition: service_started
+      caddy:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+
+networks:
+  default:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 3fff:e2e::/64

@@ -1,0 +1,123 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The HappyView the e2e suite runs against. It needs the dashboard's
+  # built-in client and /dashboard.json, so it's #681's image until a
+  # HappyView release carries them.
+  HAPPYVIEW_IMAGE: ghcr.io/gamesgamesgamesgamesgames/happyview:pr-681
+
+jobs:
+  check:
+    name: Check
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Tests
+        run: bun test
+
+      - name: Build
+        run: bun run build:dist
+
+      - name: Check the builds
+        run: |
+          grep -qF '/__HAPPYVIEW_BP__/dashboard/' dist/embedded/index.html
+          if grep -qF '__HAPPYVIEW_BP__' dist/standalone/index.html; then
+            echo "::error::The standalone build carries HappyView's base path sentinel"
+            exit 1
+          fi
+          tail -n 1 dist/embedded/_redirects | grep -qxF "/__HAPPYVIEW_BP__/dashboard/* /__HAPPYVIEW_BP__/dashboard/index.html 200"
+          tail -n 1 dist/standalone/_redirects | grep -qxF "/* /index.html 200"
+          test -f dist/embedded/version.json
+          test -f dist/standalone/version.json
+
+      - name: Check there's no React
+        run: |
+          if git ls-files '*.tsx' '*.jsx' | grep -q . \
+            || grep -qE '"(react|react-dom|preact|@astrojs/react|@astrojs/preact)"' package.json \
+            || grep -qE '"(react|react-dom|preact)@' bun.lock \
+            || grep -rlq --include='*.html' "<astro-island" dist; then
+            echo "::error::React is back: the dashboard is Astro only"
+            exit 1
+          fi
+
+      - name: Check the package contents
+        run: |
+          npm pack --dry-run --json --ignore-scripts > pack.json
+          for path in src/core/shapes.ts src/base/shapes.ts src/core/testing/dom.ts dist/embedded/index.html dist/standalone/index.html; do
+            jq -e --arg p "$path" '.[0].files | any(.path == $p)' pack.json > /dev/null \
+              || { echo "::error::$path is missing from the package"; exit 1; }
+          done
+          if jq -e '.[0].files | any(.path | endswith(".test.ts"))' pack.json > /dev/null; then
+            echo "::error::Tests reached the package"
+            exit 1
+          fi
+
+  e2e:
+    name: E2E
+    needs: check
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build
+        run: bun run build
+
+      - name: Install Playwright browsers
+        run: bun x playwright install chromium --with-deps
+
+      - name: Fetch the stack's interpreter
+        run: bash scripts/fetch-lua-plugin.sh
+
+      - name: Start the stack
+        run: docker compose -f e2e/stack/compose.yml up -d --wait
+        timeout-minutes: 10
+
+      - name: Run Playwright tests
+        run: bun x playwright test
+
+      - name: Dump container logs
+        if: failure()
+        run: docker compose -f e2e/stack/compose.yml logs
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f e2e/stack/compose.yml down -v

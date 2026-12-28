@@ -1,0 +1,52 @@
+name: Release
+
+# semantic-release reads the conventional commits since the last tag, picks the
+# version, publishes to npm, tags, and cuts the GitHub release. It commits
+# nothing back, so the tag and the release are the record of each version.
+# Publishing authenticates by OIDC against the trusted publisher registered on
+# npmjs.com for this repo and this file: renaming the file breaks releases
+# until the publisher is updated.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # npm refuses provenance from self-hosted runners, Depot's included.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun test
+      # Fails before anything is tagged; prepack builds again with the new version.
+      - run: bun run build:dist
+
+      - uses: actions/setup-node@v7
+        with:
+          # Trusted publishing needs npm 11.5.1 or later, which this bundles.
+          node-version: '24.20.0'
+          registry-url: 'https://registry.npmjs.org'
+
+      # `npm publish` runs `prepack`, which builds dist/embedded and
+      # dist/standalone with the version semantic-release stamped.
+      - run: npx --no-install semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
