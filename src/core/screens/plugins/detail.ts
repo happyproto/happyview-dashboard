@@ -1,4 +1,4 @@
-import { capabilitiesByRisk, type Capability, type CapabilityReport, type CataloguePlugin, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
+import { capabilitiesByRisk, NO_METADATA, type Capability, type CapabilityReport, type CataloguePlugin, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
 import { badge } from "../../dom/bits";
 import { fact, h, type Child } from "../../dom/h";
 import { prose } from "../../dom/markdown";
@@ -38,8 +38,6 @@ export type FactsInput = {
 };
 
 /** What a plugin is, as the registry's page lists it. */
-const NO_METADATA: PluginMetadata = { license: null, authors: [], keywords: [], namespace: null, languageId: null, extensions: [] };
-
 export function pluginFacts({ name, type, namespace, metadata = NO_METADATA, channels, publisher, extra = [] }: FactsInput): HTMLElement {
   const module = namespace ?? metadata.namespace;
   const channelList = channels ? Object.entries(channels) : [];

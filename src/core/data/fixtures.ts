@@ -108,6 +108,8 @@ const relayManifest: PluginPreview = {
   description: "Forward record events to a webhook.",
   type: "library",
   namespace: "relay",
+  languageId: null,
+  extensions: [],
   requiredSecrets: [],
   dependencies: [],
   allowedHosts: ["hooks.example.com", "*.hooks.example.net"],
@@ -136,6 +138,8 @@ const modqManifest: PluginPreview = {
   description: "Hold new posts for review.",
   type: "library",
   namespace: "modq",
+  languageId: null,
+  extensions: [],
   requiredSecrets: [],
   dependencies: [],
   allowedHosts: ["mod.example.com"],
@@ -2100,6 +2104,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       description: "Forward record events to a webhook.",
       type: "library",
       namespace: "relay",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: RELAY_MANIFEST,
       iconUrl: null,
@@ -2135,6 +2141,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       type: "interpreter",
       // HappyView sends a namespace only for a library.
       namespace: null,
+      languageId: "lua",
+      extensions: ["lua"],
       source: "url",
       url: null,
       iconUrl: null,
@@ -2166,6 +2174,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       description: "Sign in with Steam.",
       type: "auth",
       namespace: "steam",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: null,
       iconUrl: null,
@@ -2212,6 +2222,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       bannerUrl: null,
       type: "library",
       namespace: "search",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: SEARCH_MANIFEST,
       sha256: "34".repeat(32),
@@ -2243,6 +2255,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       bannerUrl: null,
       type: "library",
       namespace: "modq",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: MODQ_MANIFEST,
       sha256: "56".repeat(32),
@@ -3797,7 +3811,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           if (!/^https?:\/\//.test(origin.url)) throw new AdminApiError("invalid", "Couldn't read that manifest.", { status: 400 });
           const known = manifests.get(origin.url);
           if (known) return structuredClone(known);
-          return { id: "custom-plugin", name: "Custom plugin", version: "0.1.0", description: "Installed from a manifest URL.", type: "library", namespace: "custom", requiredSecrets: [], dependencies: [], allowedHosts: [], capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] }, lexicons: [], sha256: "ab".repeat(32), previewDigest: null };
+          return { id: "custom-plugin", name: "Custom plugin", version: "0.1.0", description: "Installed from a manifest URL.", type: "library", namespace: "custom", languageId: null, extensions: [], requiredSecrets: [], dependencies: [], allowedHosts: [], capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] }, lexicons: [], sha256: "ab".repeat(32), previewDigest: null };
         }
         const project = catalogue.find((c) => c.publisherDid === origin.registry.did && c.id === origin.registry.name);
         if (!project) throw new AdminApiError("not-found", "The registry doesn't list that plugin.", { status: 404 });
@@ -3810,6 +3824,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           description: project.description,
           type: project.type,
           namespace: project.id,
+          languageId: null,
+          extensions: [],
           requiredSecrets: project.id === "steam" ? [{ key: "STEAM_API_KEY", name: "Steam API key", description: "From your Steam developer account." }] : [],
           dependencies: [],
           allowedHosts: [],
@@ -3835,6 +3851,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           description: project?.description ?? null,
           type: project?.type ?? "library",
           namespace: id,
+          languageId: null,
+          extensions: [],
           source: "url",
           url: "url" in origin ? origin.url : null,
           iconUrl: null,

@@ -1,6 +1,6 @@
 import { openDialog } from "@happyview/design-system/behaviors";
 import type { AdminApi } from "../../data/api";
-import { acceptance, capabilitiesByRisk, INCOMPATIBLE, type CataloguePlugin, type PluginOrigin, type PluginPreview } from "../../data/plugins";
+import { acceptance, capabilitiesByRisk, INCOMPATIBLE, metadataOf, type CataloguePlugin, type PluginOrigin, type PluginPreview } from "../../data/plugins";
 import { isPreviewChanged } from "../../data/pluginReload";
 import { badge } from "../../dom/bits";
 import { confirming } from "../../dom/confirm";
@@ -280,7 +280,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
           name: p.id,
           type: p.type,
           namespace: p.namespace,
-          metadata: project?.metadata,
+          metadata: metadataOf(project?.metadata, p),
           publisher: project?.publisherDid
             ? publisherIdentity(api, project.publisherDid, project.official, signal)
             : h("span", { class: "hv-inline" }, h("span", { class: "hv-mono hv-break" }, manifest ?? ""), badge("not from the registry", "warning")),

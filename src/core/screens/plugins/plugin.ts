@@ -1,7 +1,7 @@
 import { icon, openDialog, selectTab } from "@happyview/design-system/behaviors";
 import { AdminApiError, type AdminApi } from "../../data/api";
 import { reloadInstalled, reloadPreviewed, type ReloadOutcome } from "../../data/pluginReload";
-import { acceptance, hostChange, installedLexicons, newCapabilities, newLexicons, type CataloguePlugin, type InstalledPlugin, type LexiconDisposal } from "../../data/plugins";
+import { acceptance, hostChange, installedLexicons, metadataOf, newCapabilities, newLexicons, type CataloguePlugin, type InstalledPlugin, type LexiconDisposal } from "../../data/plugins";
 import { timestamp } from "../../dom/bits";
 import { confirming } from "../../dom/confirm";
 import { button, fact, h, redraw, skeleton, type Child } from "../../dom/h";
@@ -503,7 +503,7 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
         name: plugin.id,
         type: plugin.type,
         namespace: plugin.namespace,
-        metadata: project?.metadata,
+        metadata: metadataOf(project?.metadata, plugin),
         channels: project?.channels,
         publisher: plugin.registry?.did ? publisherIdentity(api, plugin.registry.did, Boolean(project?.official), signal) : undefined,
         extra: [

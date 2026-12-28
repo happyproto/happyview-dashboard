@@ -62,6 +62,14 @@ export type PluginMetadata = {
   extensions: string[];
 };
 
+export const NO_METADATA: PluginMetadata = { license: null, authors: [], keywords: [], namespace: null, languageId: null, extensions: [] };
+
+/** The catalogue's facts, with the language and extensions the plugin itself reports where the catalogue has none. */
+export const metadataOf = (catalogue: PluginMetadata | undefined, own: { languageId: string | null; extensions: string[] }): PluginMetadata => {
+  const base = catalogue ?? NO_METADATA;
+  return { ...base, languageId: base.languageId ?? own.languageId, extensions: base.extensions.length ? base.extensions : own.extensions };
+};
+
 export type PluginSections = { description?: string; installation?: string; changelog?: string; security?: string };
 
 export type InstalledPlugin = {
@@ -73,6 +81,9 @@ export type InstalledPlugin = {
   bannerUrl: string | null;
   type: "auth" | "interpreter" | "library" | (string & {});
   namespace: string | null;
+  /** An interpreter's language and the extensions it runs; empty for other plugins and older releases. */
+  languageId: string | null;
+  extensions: string[];
   source: string;
   url: string | null;
   sha256: string | null;
@@ -150,6 +161,8 @@ export type PluginPreview = {
   description: string | null;
   type: string;
   namespace: string | null;
+  languageId: string | null;
+  extensions: string[];
   requiredSecrets: SecretDefinition[];
   dependencies: { id: string; version: string }[];
   allowedHosts: string[];
@@ -283,6 +296,8 @@ export type WirePlugin = {
   banner_url?: string | null;
   plugin_type: string;
   namespace?: string | null;
+  language_id?: string | null;
+  extensions?: string[];
   source?: string;
   url?: string | null;
   sha256?: string | null;
@@ -363,6 +378,8 @@ export function toInstalled(p: WirePlugin): InstalledPlugin {
     bannerUrl: p.banner_url ?? null,
     type: p.plugin_type,
     namespace: p.namespace ?? null,
+    languageId: p.language_id ?? null,
+    extensions: p.extensions ?? [],
     source: p.source ?? "url",
     url: p.url ?? null,
     sha256: p.sha256 ?? null,
@@ -455,6 +472,8 @@ export type WirePreview = {
   description?: string | null;
   plugin_type: string;
   namespace?: string | null;
+  language_id?: string | null;
+  extensions?: string[];
   required_secrets?: { key: string; name: string; description: string | null }[];
   dependencies?: { id: string; version: string }[];
   allowed_hosts?: string[];
@@ -472,6 +491,8 @@ export const toPreview = (p: WirePreview): PluginPreview => ({
   description: p.description ?? null,
   type: p.plugin_type,
   namespace: p.namespace ?? null,
+  languageId: p.language_id ?? null,
+  extensions: p.extensions ?? [],
   requiredSecrets: p.required_secrets ?? [],
   dependencies: p.dependencies ?? [],
   allowedHosts: p.allowed_hosts ?? [],

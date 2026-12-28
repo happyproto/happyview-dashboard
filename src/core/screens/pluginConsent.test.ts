@@ -79,7 +79,7 @@ describe("reloading a plugin", () => {
   });
 
   const previewOf = (p: InstalledPlugin, over: Partial<PluginPreview> = {}): PluginPreview => ({
-    id: p.id, name: p.name, version: p.version, description: p.description, type: p.type, namespace: p.namespace,
+    id: p.id, name: p.name, version: p.version, description: p.description, type: p.type, namespace: p.namespace, languageId: p.languageId, extensions: p.extensions,
     requiredSecrets: [], dependencies: [], allowedHosts: p.allowedHosts, capabilities: p.capabilities, lexicons: [], sha256: "00", previewDigest: null, ...over,
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { toCatalogue, toRelease, type CapabilityReport, type ShippedLexicon } from "../../data/plugins";
+import { metadataOf, toCatalogue, toRelease, type CapabilityReport, type ShippedLexicon } from "../../data/plugins";
 import { h } from "../../dom/h";
 import { withDom } from "../../testing/dom";
 import { description, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
@@ -115,5 +115,13 @@ describe("versions", () => {
     const list = releases({ channels: {}, releases: [release] });
     expect(list.querySelector("strong")?.textContent).toBe("Faster");
     expect(list.textContent).toContain("changed after publishing");
+  });
+});
+
+describe("metadata", () => {
+  test("the plugin's own language fills in where the catalogue has none", () => {
+    expect(metadataOf(undefined, { languageId: "lua", extensions: ["lua"] })).toMatchObject({ languageId: "lua", extensions: ["lua"], license: null });
+    const fromCatalogue = metadataOf({ license: "MIT", authors: [], keywords: [], namespace: null, languageId: "luau", extensions: ["luau"] }, { languageId: "lua", extensions: ["lua"] });
+    expect(fromCatalogue).toMatchObject({ languageId: "luau", extensions: ["luau"], license: "MIT" });
   });
 });
