@@ -286,7 +286,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         }),
         project?.sections.description && description(project.sections),
         permissionsPanel({ report: p.capabilities, allowedHosts: p.allowedHosts, secrets: p.requiredSecrets, dependencies: p.dependencies, security: project?.sections.security }),
-        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "Lexicons" }, h("h2", { class: "hv-section-title hv-plugin-title" }, "Lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts: recordScriptCollections(p.capabilities) })),
+        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "lexicons" }, h("h2", { class: "hv-section-title" }, "lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts: recordScriptCollections(p.capabilities) })),
         recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
         failure && h("p", { class: "hv-field-error", role: "alert" }, failure),
         !ctx.foot && foot,
