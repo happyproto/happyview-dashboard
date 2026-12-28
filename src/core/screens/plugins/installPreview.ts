@@ -1,6 +1,6 @@
 import { openDialog } from "@happyview/design-system/behaviors";
-import type { AdminApi } from "../../data/api";
-import { acceptance, capabilitiesByRisk, INCOMPATIBLE, metadataOf, type CataloguePlugin, type PluginOrigin, type PluginPreview } from "../../data/plugins";
+import { AdminApiError, type AdminApi } from "../../data/api";
+import { acceptance, capabilitiesByRisk, INCOMPATIBLE, LEXICON_CONFLICT, metadataOf, NOT_INSTALLABLE_HERE, type CataloguePlugin, type PluginOrigin, type PluginPreview } from "../../data/plugins";
 import { isPreviewChanged } from "../../data/pluginReload";
 import { badge } from "../../dom/bits";
 import { confirming } from "../../dom/confirm";
@@ -10,6 +10,7 @@ import { failed, resource } from "../../dom/resource";
 import { corePaths } from "../../routes";
 import { toast } from "../../ui/toasts";
 import { forgetExecutors } from "../jobs/backfill";
+import { lexiconConflict, type ConflictLinks } from "./conflict";
 import { description, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
 import { consentBox, notice, publisherIdentity, thirdPartyWarning } from "./parts";
 import { defaultChannel, installBlocked, installPlan, recordScriptCollections } from "./rules";
@@ -77,7 +78,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
   let versionQuery = "";
   let consent = false;
   let installing = false;
-  let failure: string | null = null;
+  let failure: unknown = null;
   let previewed: PluginPreview | null = null;
   const foot = ctx.foot ?? h("div", { class: "hv-dialog-actions" });
 
@@ -132,7 +133,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         draw();
         install().catch((cause: unknown) => {
           if (signal.aborted) return;
-          failure = cause instanceof Error ? cause.message : "It didn't install. Try again.";
+          failure = cause;
           installing = false;
           draw();
         });
@@ -244,6 +245,20 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
     );
   }
 
+  const links: ConflictLinks = { lexicon: (id) => `${basePath}${corePaths.lexicon(id)}`, plugin: (id) => `${basePath}${corePaths.plugin(id)}` };
+
+  /** Why the preview failed. A conflict or a plugin this instance won't take can't be fixed by reading it again. */
+  const refusal = (loaded: Extract<ReturnType<typeof preview.get>, { status: "error" }>, retry: () => void): HTMLElement => {
+    if (loaded.code === LEXICON_CONFLICT) return lexiconConflict(loaded.cause?.conflicts ?? [], loaded.message, links);
+    if (loaded.code === NOT_INSTALLABLE_HERE) return failed("this plugin", { ...loaded, title: "This plugin can't be installed here" });
+    return failed("this plugin", loaded, retry);
+  };
+
+  const installFailure = (cause: unknown): HTMLElement =>
+    cause instanceof AdminApiError && cause.code === LEXICON_CONFLICT
+      ? lexiconConflict(cause.conflicts ?? [], cause.message, links)
+      : h("p", { class: "hv-field-error", role: "alert" }, cause instanceof Error ? cause.message : "It didn't install. Try again.");
+
   function draw(): void {
     if (signal.aborted) return;
     const loaded = preview.get();
@@ -252,7 +267,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
       const retry = () => (preview = read());
       // An older version may still run here, so the picker stays.
       const older = loaded.status === "error" && loaded.code === INCOMPATIBLE && versions(plan().version ?? project?.channels[plan().channel]?.version);
-      redraw(slot, loaded.status === "loading" ? skeleton("Reading the plugin…", 4) : h("div", { class: "hv-stack" }, failed("this plugin", loaded, retry), older));
+      redraw(slot, loaded.status === "loading" ? skeleton("Reading the plugin…", 4) : h("div", { class: "hv-stack" }, refusal(loaded, retry), older));
       redraw(foot, null);
       return;
     }
@@ -288,7 +303,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         permissionsPanel({ report: p.capabilities, allowedHosts: p.allowedHosts, secrets: p.requiredSecrets, dependencies: p.dependencies, security: project?.sections.security }),
         p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "lexicons" }, h("h2", { class: "hv-section-title" }, "lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts: recordScriptCollections(p.capabilities) })),
         recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
-        failure && h("p", { class: "hv-field-error", role: "alert" }, failure),
+        failure !== null && installFailure(failure),
         !ctx.foot && foot,
       ),
     ]);

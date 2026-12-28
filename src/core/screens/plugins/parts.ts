@@ -37,6 +37,7 @@ export function capabilityList(report: CapabilityReport, { allowedHosts, empty =
 
 const lexiconStatus = (l: ShippedLexicon): string | null => {
   if (l.status === "held_elsewhere") return "already on this instance";
+  if (l.status === "shared") return l.indexes ? "already on this instance and indexed" : "already on this instance";
   if (l.status === "owned") return l.indexes ? "installed and indexed" : "installed";
   return l.backfills ? "indexed and backfilled" : l.indexes ? "indexed" : null;
 };

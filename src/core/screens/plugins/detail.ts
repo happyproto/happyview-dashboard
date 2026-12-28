@@ -142,15 +142,17 @@ export function permissionsPanel({ report, allowedHosts, operatorHosts, secrets,
 
 const FROM: Record<Exclude<LexiconHolder["kind"], "plugin">, string> = { manual: "added by hand", network: "from the network", project: "from the project" };
 
-/** Who holds a lexicon the plugin doesn't: `held by games`, `held, added by hand`. */
-const heldWords = (holder: LexiconHolder | null): string => {
-  if (!holder) return "held by another source";
-  if (holder.kind === "plugin") return `held by ${holder.id ?? "another plugin"}`;
-  return `held, ${FROM[holder.kind]}`;
+/** Where a lexicon another source holds came from, after `lead`: `held by games`, `shared, added by hand`. */
+const heldWords = (lead: "held" | "shared", holder: LexiconHolder | null): string => {
+  const by = lead === "shared" ? "with" : "by";
+  if (!holder) return `${lead} ${by} another source`;
+  if (holder.kind === "plugin") return `${lead} ${by} ${holder.id ?? "another plugin"}`;
+  return `${lead}, ${FROM[holder.kind]}`;
 };
 
 const lexiconStanding = (l: ShippedLexicon, installed: boolean): HTMLElement => {
-  if (l.status === "held_elsewhere") return badge(heldWords(l.heldBy), "neutral");
+  if (l.status === "held_elsewhere") return badge(heldWords("held", l.heldBy), "neutral");
+  if (l.status === "shared") return badge(heldWords("shared", l.heldBy), "neutral");
   if (l.status === "owned") return badge(installed ? "installed by it" : "already installed", "accent");
   return badge("installs it", "accent");
 };
@@ -167,7 +169,7 @@ export type LexiconsInput = {
 export function lexiconsPanel({ lexicons, installed, recordScripts, href }: LexiconsInput): Child[] {
   if (lexicons.length === 0) return [h("p", null, "It ships no lexicons.")];
   const scripted = new Set(recordScripts);
-  const shared = lexicons.some((l) => l.status === "held_elsewhere");
+  const others = lexicons.some((l) => l.status === "held_elsewhere" || l.status === "shared");
   return [
     h(
       "div",
@@ -194,7 +196,7 @@ export function lexiconsPanel({ lexicons, installed, recordScripts, href }: Lexi
     section(
       "if it's removed",
       h("p", null, installed ? "Removing it asks, for each lexicon it installed, whether to keep it as your own or remove it with the records indexed under it." : "If you remove it later, you choose for each lexicon it installed: keep it as your own, or remove it with the records indexed under it."),
-      shared && h("p", null, "Lexicons held by another source stay where they are."),
+      others && h("p", null, "Lexicons another source holds stay where they are."),
     ),
   ];
 }

@@ -2,7 +2,7 @@ import { AdminApiError, kindForStatus, lexiconQueryString, listQueryString, SPAC
 import { safeUrl } from "../safeUrl";
 import { handlerSlots, scriptId, splitScriptId } from "./handlers";
 import { nsidAuthority } from "./nsid";
-import { acceptanceBody, disposalQuery, needsNewerHappyView, originBody, previewedBody, toCatalogue, toInstalled, toPreview, toSettings, type WireCatalogue, type WirePlugin, type WirePreview, type WireSetting } from "./plugins";
+import { acceptanceBody, disposalQuery, LEXICON_CONFLICT, needsNewerHappyView, originBody, previewedBody, toCatalogue, toInstalled, toHeldLexicons, toPreview, toSettings, type WireCatalogue, type WirePlugin, type WirePreview, type WireSetting } from "./plugins";
 import type {
   AccessGrant,
   GrantScope,
@@ -759,6 +759,7 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
         message?: string;
         correlationId?: unknown;
         issues?: ValidationIssue[];
+        lexicons?: unknown;
         removed_globals?: unknown;
         limit?: unknown;
         max?: unknown;
@@ -804,6 +805,7 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
         // With a message beside it, `error` is a code.
         code: wire.message ? wire.error : undefined,
         removedGlobals: Array.isArray(wire.removed_globals) ? wire.removed_globals.filter((g): g is string => typeof g === "string") : undefined,
+        conflicts: wire.error === LEXICON_CONFLICT ? toHeldLexicons(wire.lexicons) : undefined,
       });
     }
     return payload as T;

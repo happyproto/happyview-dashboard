@@ -19,14 +19,21 @@ export type SecretDefinition = { key: string; name: string; description: string 
 /** What holds a lexicon here other than the plugin: the deployed project, the operator, the network, or another plugin. */
 export type LexiconHolder = { kind: "project" | "manual" | "network" | "plugin"; id?: string };
 
-/** A lexicon a plugin ships, and what installing it does here: adds it, already owns it, or leaves it to the source that holds it. */
+/** A lexicon another source holds a different copy of, as a `LexiconConflict` refusal names it. */
+export type HeldLexicon = { id: string; heldBy: LexiconHolder | null };
+
+/**
+ * A lexicon a plugin ships, and what installing it does here: adds it,
+ * already owns it, shares an identical copy another source holds, or leaves
+ * a different copy to the source that holds it.
+ */
 export type ShippedLexicon = {
   id: string;
   type: string | null;
-  status: "adds" | "owned" | "held_elsewhere";
+  status: "adds" | "owned" | "shared" | "held_elsewhere";
   indexes: boolean;
   backfills: boolean;
-  /** Who holds a `held_elsewhere` lexicon, where the instance says. */
+  /** Who holds a `shared` or `held_elsewhere` lexicon, where the instance says. */
   heldBy: LexiconHolder | null;
 };
 
@@ -354,16 +361,20 @@ export const toRelease = (r: WireRelease): PluginRelease => ({
 
 /** The code HappyView refuses a plugin built for a newer release with. */
 export const INCOMPATIBLE = "IncompatibleHappyView";
+export const LEXICON_CONFLICT = "LexiconConflict";
+export const NOT_INSTALLABLE_HERE = "NotInstallableHere";
 
 const HOLDER_KINDS: ReadonlySet<string> = new Set<LexiconHolder["kind"]>(["project", "manual", "network", "plugin"]);
 
-/** A lexicon's holder as the instance sends it, or null for any shape it doesn't. */
 export function toHolder(wire: unknown): LexiconHolder | null {
   if (!wire || typeof wire !== "object") return null;
   const { kind, id } = wire as { kind?: unknown; id?: unknown };
   if (typeof kind !== "string" || !HOLDER_KINDS.has(kind)) return null;
   return { kind: kind as LexiconHolder["kind"], ...(typeof id === "string" ? { id } : {}) };
 }
+
+export const toHeldLexicons = (wire: unknown): HeldLexicon[] =>
+  Array.isArray(wire) ? wire.flatMap((l: { id?: unknown; held_by?: unknown } | null) => (l && typeof l.id === "string" ? [{ id: l.id, heldBy: toHolder(l.held_by) }] : [])) : [];
 
 const UNKNOWN_HOST_FUNCTION = /unknown host function import '([^']+)'/;
 

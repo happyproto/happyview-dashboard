@@ -126,6 +126,33 @@ describe("metadata", () => {
   });
 });
 
+describe("lexicons another source holds", () => {
+  const standing = (status: ShippedLexicon["status"], heldBy: LexiconHolder | null) => text(lexiconsPanel({ lexicons: [lexicon("a.b.c", status, heldBy)], installed: false, recordScripts: [] }));
+
+  test("a shared lexicon names what it's shared with", () => {
+    expect(standing("shared", { kind: "plugin", id: "groups" })).toContain("shared with groups");
+    expect(standing("shared", { kind: "manual" })).toContain("shared, added by hand");
+    expect(standing("shared", { kind: "network" })).toContain("shared, from the network");
+    expect(standing("shared", { kind: "project" })).toContain("shared, from the project");
+    expect(standing("shared", null)).toContain("shared with another source");
+    expect(standing("shared", null)).toContain("Lexicons another source holds stay where they are.");
+  });
+
+  test("a held one names its holder the same way", () => {
+    expect(standing("held_elsewhere", { kind: "network" })).toContain("held, from the network");
+  });
+
+  test("the wire's holder is read as the instance sends it, and anything else as unknown", () => {
+    const wire = { id: "x", name: "X", version: "1", plugin_type: "library", lexicons: [
+      { id: "a", lexicon_type: "record", status: "shared", indexes: true, backfills: false, held_by: { kind: "plugin", id: "groups" } },
+      { id: "b", lexicon_type: "record", status: "held_elsewhere", indexes: false, backfills: false, held_by: "games" },
+      { id: "c", lexicon_type: "record", status: "held_elsewhere", indexes: false, backfills: false, held_by: { kind: "elsewhere" } },
+      { id: "d", lexicon_type: "record", status: "adds", indexes: true, backfills: false },
+    ] };
+    expect(toPreview(wire as unknown as Parameters<typeof toPreview>[0]).lexicons.map((l) => l.heldBy)).toEqual([{ kind: "plugin", id: "groups" }, null, null, null]);
+  });
+});
+
 describe("a lexicon's holder", () => {
   test("names where it came from", () => {
     const held = (heldBy: LexiconHolder) => text(lexiconsPanel({ lexicons: [lexicon("a.b.c", "held_elsewhere", heldBy)], installed: false, recordScripts: [] }));

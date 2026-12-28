@@ -1,4 +1,4 @@
-import type { Acceptance, CataloguePlugin, InstalledPlugin, LexiconDisposal, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
+import type { Acceptance, CataloguePlugin, HeldLexicon, InstalledPlugin, LexiconDisposal, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
 import type {
   PermissionTemplate,
   CodemodResult,
@@ -667,11 +667,13 @@ export class AdminApiError extends Error {
   readonly planLimit?: PlanLimit;
   /** The removed v2 globals a refused script still reads, which the Migrate dialog can rewrite. */
   readonly removedGlobals?: string[];
+  /** The lexicons a `LexiconConflict` refusal names, with what holds each. */
+  readonly conflicts?: HeldLexicon[];
 
   constructor(
     kind: AdminErrorKind,
     message: string,
-    options: { issues?: ValidationIssue[]; status?: number; title?: string; code?: string; planLimit?: PlanLimit; removedGlobals?: string[] } = {},
+    options: { issues?: ValidationIssue[]; status?: number; title?: string; code?: string; planLimit?: PlanLimit; removedGlobals?: string[]; conflicts?: HeldLexicon[] } = {},
   ) {
     super(message);
     this.name = "AdminApiError";
@@ -682,6 +684,7 @@ export class AdminApiError extends Error {
     this.code = options.code;
     this.planLimit = options.planLimit;
     this.removedGlobals = options.removedGlobals;
+    this.conflicts = options.conflicts;
   }
 }
 
