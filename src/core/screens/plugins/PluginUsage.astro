@@ -1,0 +1,21 @@
+---
+import Segmented from "@happyview/design-system/astro/Segmented.astro";
+import { USAGE_LANGUAGES } from "./rules";
+
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+---
+
+<section class="hv-section" aria-labelledby={`${id}-heading`} data-slot="usage" hidden>
+  <div class="hv-toolbar">
+    <h2 id={`${id}-heading`} class="hv-section-title">use it from a script</h2>
+    <div class="hv-toolbar-end">
+      <Segmented label="Script language" value="lua" options={USAGE_LANGUAGES.map(({ value, label }) => ({ value, label }))} />
+      <span class="hv-slot" data-slot="usage-copy"></span>
+    </div>
+  </div>
+  <div class="hv-slot" data-slot="usage-code"></div>
+</section>

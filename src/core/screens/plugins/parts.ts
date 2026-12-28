@@ -3,6 +3,7 @@ import { actorFor } from "../../data/actors";
 import { capabilitiesByRisk, capabilityHosts, releasesByChannel, type Capability, type CapabilityReport, type CataloguePlugin, type HostChange, type LexiconDisposal, type ShippedLexicon } from "../../data/plugins";
 import { badge, timestamp } from "../../dom/bits";
 import { button, fact, h, type Child } from "../../dom/h";
+import { prose } from "../../dom/markdown";
 import { RISK_TONES } from "./rules";
 
 export const notice = (text: Child, danger = false) => h("p", { class: danger ? "hv-notice hv-notice--danger" : "hv-notice", role: "note" }, text);
@@ -94,6 +95,9 @@ export function releases(
             if (r.version === installed) notes.push("installed");
             if (r.version === group.current) notes.push(`the ${group.channel} channel's version`);
             if (r.state !== "active") notes.push(r.state);
+            if (r.suspect) notes.push("changed after publishing");
+            if (r.availability === "deletedAtSource") notes.push("deleted at its source");
+            else if (r.availability === "pending") notes.push("not mirrored yet");
             if (r.incompatible) notes.push(r.incompatible);
             else if (!r.installable) notes.push("can't be installed");
             return h(
@@ -113,8 +117,7 @@ export function releases(
                     notes.length > 0 && fact("status", notes.join(", ")),
                     r.reason && fact("why", r.reason),
                   ),
-                  // Markdown from a publisher, shown as text: nothing in it runs or links.
-                  r.notes && h("p", { class: "hv-notes" }, r.notes),
+                  r.notes && h("details", { class: "hv-disclosure" }, h("summary", null, "Changelog"), prose(r.notes, level + 1)),
                   onInstall &&
                     r.installable &&
                     r.version !== installed &&

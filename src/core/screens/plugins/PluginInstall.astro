@@ -4,6 +4,7 @@ import Button from "@happyview/design-system/astro/Button.astro";
 import CopyButton from "@happyview/design-system/astro/CopyButton.astro";
 import Dialog from "@happyview/design-system/astro/Dialog.astro";
 import PanelTabs from "@happyview/design-system/astro/PanelTabs.astro";
+import PluginUsage from "./PluginUsage.astro";
 
 /**
  * Installing a plugin (pluginInstall.ts): a registry project the catalogue
@@ -17,18 +18,27 @@ import PanelTabs from "@happyview/design-system/astro/PanelTabs.astro";
     <div class="hv-slot" data-slot="header"></div>
     <div class="hv-stack">
       <div class="hv-slot" data-slot="warning"></div>
+      <div class="hv-slot" data-slot="facts"></div>
       <PanelTabs
         id="registry-tab"
         label="This plugin"
         tabs={[
           { key: "overview", label: "Overview" },
-          { key: "versions", label: "Versions" },
           { key: "permissions", label: "Permissions" },
+          { key: "versions", label: "Versions" },
+          { key: "lexicons", label: "Lexicons" },
+          { key: "scripts", label: "Scripts" },
         ]}
       >
-        <div slot="overview" class="hv-slot" data-panel="overview"></div>
+        <div slot="overview" class="hv-stack">
+          <div class="hv-slot" data-panel="overview"></div>
+          <PluginUsage id="registry-usage" />
+          <div class="hv-slot" data-slot="installation"></div>
+        </div>
+        <div slot="permissions" class="hv-stack" data-panel="permissions"></div>
         <div slot="versions" class="hv-slot" data-panel="versions"></div>
-        <div slot="permissions" class="hv-slot" data-panel="permissions"></div>
+        <div slot="lexicons" class="hv-stack" data-panel="lexicons"></div>
+        <div slot="scripts" class="hv-stack" data-panel="scripts"></div>
       </PanelTabs>
     </div>
   </div>

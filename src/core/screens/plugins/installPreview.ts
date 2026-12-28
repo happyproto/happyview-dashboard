@@ -11,8 +11,9 @@ import { failed, resource } from "../../dom/resource";
 import { corePaths } from "../../routes";
 import { toast } from "../../ui/toasts";
 import { forgetExecutors } from "../jobs/backfill";
-import { capabilityList, consentBox, lexiconList, notice, publisherIdentity, thirdPartyWarning } from "./parts";
-import { defaultChannel, installBlocked, installPlan } from "./rules";
+import { lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
+import { consentBox, notice, publisherIdentity, thirdPartyWarning } from "./parts";
+import { defaultChannel, installBlocked, installPlan, recordScriptCollections } from "./rules";
 
 /** A plugin's heading, as the DS PageHeader writes it: the page's, or, in a sheet whose head names the kind, a level lower. */
 export function pluginHeader({
@@ -275,31 +276,20 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         !project?.official && thirdPartyWarning(!project),
         (project?.lifecycleState === "deprecated" || chosen?.state === "deprecated") && notice("Deprecated by its publisher. It still installs."),
         versions(p.registry?.version ?? p.version),
-        h(
-          "dl",
-          { class: "hv-facts" },
-          fact(
-            "Publisher",
-            project?.publisherDid
-              ? publisherIdentity(api, project.publisherDid, project.official, signal)
-              : h("span", { class: "hv-inline" }, h("span", { class: "hv-mono hv-break" }, manifest ?? ""), badge("not from the registry", "warning")),
-            true,
-          ),
-          fact("Version", p.registry?.version ?? p.version),
-          fact("Type", p.type),
-          p.namespace && fact("Namespace", p.namespace),
-          p.description && fact("Description", p.description, true),
-          p.requiredSecrets.length > 0 && fact("Needs", p.requiredSecrets.map((secret) => secret.name).join(", "), true),
-          p.dependencies.length > 0 && fact("Depends on", p.dependencies.map((d) => `${d.id} ${d.version}`).join(", "), true),
-        ),
-        h(
-          "section",
-          { class: "hv-section", "aria-labelledby": `${listId}-caps` },
-          h("h2", { id: `${listId}-caps`, class: "hv-section-title" }, "permissions"),
-          h("p", { class: "hv-sub" }, "Installing grants exactly this and nothing more."),
-          capabilityList(p.capabilities, { allowedHosts: p.allowedHosts }),
-        ),
-        lexiconList(p.lexicons),
+        pluginFacts({
+          name: p.id,
+          type: p.type,
+          namespace: p.namespace,
+          metadata: project?.metadata,
+          publisher: project?.publisherDid
+            ? publisherIdentity(api, project.publisherDid, project.official, signal)
+            : h("span", { class: "hv-inline" }, h("span", { class: "hv-mono hv-break" }, manifest ?? ""), badge("not from the registry", "warning")),
+          extra: [fact("Version", h("span", { class: "hv-mono" }, p.registry?.version ?? p.version))],
+        }),
+        p.description && h("p", { class: "hv-prose" }, p.description),
+        permissionsPanel({ report: p.capabilities, allowedHosts: p.allowedHosts, secrets: p.requiredSecrets, dependencies: p.dependencies, security: project?.sections.security }),
+        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "lexicons" }, h("h2", { class: "hv-section-title" }, "lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts: recordScriptCollections(p.capabilities) })),
+        recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
         failure && h("p", { class: "hv-field-error", role: "alert" }, failure),
         !ctx.foot && foot,
       ),
