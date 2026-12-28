@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { CataloguePlugin, PluginRelease } from "../../data/plugins";
 import { installPlan, requestedVersion } from "./rules";
 
-const release = (version: string, day: number): PluginRelease => ({ version, publishedAt: new Date(Date.UTC(2026, 10, day)).toISOString(), notes: null, state: "active", reason: null, installable: true, incompatible: null });
+const release = (version: string, day: number): PluginRelease => ({ version, publishedAt: new Date(Date.UTC(2026, 10, day)).toISOString(), notes: null, state: "active", reason: null, installable: true, incompatible: null, suspect: false, availability: "available" });
 const project = {
   channels: { latest: { version: "1.2.0", state: "active", installable: true }, beta: { version: "1.3.0-beta.1", state: "active", installable: true } },
   releases: [release("1.2.0", 20), release("1.1.0", 10), release("1.3.0-beta.1", 25), release("1.3.0-beta.0", 22)],

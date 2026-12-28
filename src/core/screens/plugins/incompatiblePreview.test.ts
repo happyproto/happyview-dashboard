@@ -6,7 +6,7 @@ import { installPreview } from "./installPreview";
 
 withDom();
 
-const release = (version: string): PluginRelease => ({ version, publishedAt: null, notes: null, state: "active", reason: null, installable: true, incompatible: null });
+const release = (version: string): PluginRelease => ({ version, publishedAt: null, notes: null, state: "active", reason: null, installable: true, incompatible: null, suspect: false, availability: "available" });
 
 const spaces = {
   id: "happyview-spaces",
