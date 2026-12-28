@@ -757,6 +757,7 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
       const wire = (payload ?? {}) as {
         error?: string;
         message?: string;
+        correlationId?: unknown;
         issues?: ValidationIssue[];
         removed_globals?: unknown;
         limit?: unknown;
@@ -796,7 +797,8 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
         // happyview#547: the instance can't offer the polyfill permission set (a PUBLIC_URL with a port, or no DID).
         throw new AdminApiError("invalid", wire.message ?? "This instance can't ask users for space consent yet: it needs a public URL without a port and a DID.", { status: response.status });
       }
-      throw new AdminApiError(kindForStatus(response.status), wire.message ?? wire.error ?? `The instance answered ${response.status}.`, {
+      const logged = typeof wire.correlationId === "string" && wire.error ? `${wire.error} (${wire.correlationId})` : wire.error;
+      throw new AdminApiError(kindForStatus(response.status), wire.message ?? logged ?? `The instance answered ${response.status}.`, {
         status: response.status,
         issues: wire.issues,
         // With a message beside it, `error` is a code.
