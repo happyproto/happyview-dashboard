@@ -38,7 +38,7 @@ describe("facts", () => {
 describe("overview", () => {
   test("the publisher's Markdown, or the summary when there's none", () => {
     expect(description({ description: "## Usage\n\n`require(\"x\")`" }).querySelector("h3")?.textContent).toBe("Usage");
-    expect(description({}, "One line.").textContent).toBe("One line.");
+    expect(description({}).textContent).toBe("The publisher hasn't written a description.");
   });
 });
 

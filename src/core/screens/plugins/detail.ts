@@ -1,12 +1,13 @@
 import { capabilitiesByRisk, NO_METADATA, type Capability, type CapabilityReport, type CataloguePlugin, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
 import { badge } from "../../dom/bits";
+import { copyButton } from "../../dom/copy";
 import { fact, h, type Child } from "../../dom/h";
 import { prose } from "../../dom/markdown";
 import { recordScriptCollections, RISK_TONES } from "./rules";
 
 const mono = (text: string) => h("span", { class: "hv-mono hv-break" }, text);
 
-const section = (title: string, ...body: Child[]) => h("section", { class: "hv-section", "aria-label": title }, h("h2", { class: "hv-section-title" }, title), body);
+const section = (title: string, ...body: Child[]) => h("section", { class: "hv-section", "aria-label": title }, h("h2", { class: "hv-section-title hv-plugin-title" }, title), body);
 
 const list = (items: Child[]) => h("ul", { class: "hv-plugin-list", role: "list" }, items.map((item) => h("li", null, item)));
 
@@ -28,6 +29,7 @@ const typeLabel = (type: string) => TYPE_LABELS[type] ?? type;
 
 export type FactsInput = {
   name: string;
+  copy?: HTMLTemplateElement;
   type: string;
   namespace?: string | null;
   metadata?: PluginMetadata;
@@ -38,13 +40,13 @@ export type FactsInput = {
 };
 
 /** What a plugin is, as the registry's page lists it. */
-export function pluginFacts({ name, type, namespace, metadata = NO_METADATA, channels, publisher, extra = [] }: FactsInput): HTMLElement {
+export function pluginFacts({ name, copy, type, namespace, metadata = NO_METADATA, channels, publisher, extra = [] }: FactsInput): HTMLElement {
   const module = namespace ?? metadata.namespace;
   const channelList = channels ? Object.entries(channels) : [];
   return h(
     "dl",
     { class: "hv-facts hv-facts--two" },
-    fact("Name", mono(name)),
+    fact("Name", h("span", { class: "hv-inline" }, mono(name), copy && copyButton(copy, name, "Copy"))),
     fact("Type", typeLabel(type)),
     module && fact("Script module", mono(module)),
     metadata.languageId && fact("Language", mono(metadata.languageId)),
@@ -65,10 +67,10 @@ export function pluginFacts({ name, type, namespace, metadata = NO_METADATA, cha
 }
 
 /** The publisher's description, or the one-line summary when there's none. */
-export const description = (sections: PluginSections, summary?: string | null): HTMLElement =>
-  sections.description ? prose(sections.description, 1) : summary ? h("p", { class: "hv-prose" }, summary) : h("p", { class: "hv-muted" }, "The publisher hasn't written a description.");
+export const description = (sections: PluginSections): HTMLElement =>
+  sections.description ? prose(sections.description, 1) : h("p", { class: "hv-muted" }, "The publisher hasn't written a description.");
 
-export const installation = (sections: PluginSections): Child => sections.installation && section("installation", prose(sections.installation, 2));
+export const installation = (sections: PluginSections): Child => sections.installation && section("Installation", prose(sections.installation, 2));
 
 function capabilityTable(report: CapabilityReport): HTMLElement {
   const caps = capabilitiesByRisk(report);
@@ -100,15 +102,15 @@ function capabilityTable(report: CapabilityReport): HTMLElement {
 
 function hosts(report: CapabilityReport, allowedHosts: string[], operatorHosts?: string[]): Child {
   const names = new Set(capabilitiesByRisk(report).map((c) => c.name));
-  if (names.has("network:request:unrestricted")) return section("hosts it can reach", h("p", null, "Any host on the internet, including internal services the instance can reach."));
+  if (names.has("network:request:unrestricted")) return section("Hosts it can reach", h("p", null, "Any host on the internet, including internal services the instance can reach."));
   if (names.has("network:request:defined"))
     return section(
-      "hosts it can reach",
+      "Hosts it can reach",
       h("p", null, "Only the hosts you list for it in its settings."),
       operatorHosts && (operatorHosts.length ? list(operatorHosts.map(mono)) : h("p", { class: "hv-sub" }, "You haven't listed any yet.")),
     );
   if (!names.has("network:request")) return null;
-  return section("hosts it can reach", allowedHosts.length === 0 ? h("p", null, "None listed.") : list(allowedHosts.map(mono)));
+  return section("Hosts it can reach", allowedHosts.length === 0 ? h("p", null, "None listed.") : list(allowedHosts.map(mono)));
 }
 
 export type PermissionsInput = {
@@ -125,16 +127,16 @@ export type PermissionsInput = {
 export function permissionsPanel({ report, allowedHosts, operatorHosts, secrets, dependencies, security, version }: PermissionsInput): Child[] {
   return [
     version && h("p", { class: "hv-sub" }, "From the manifest of ", mono(version), ". Nothing else is granted."),
-    section("capabilities", capabilityTable(report)),
+    section("Capabilities", capabilityTable(report)),
     hosts(report, allowedHosts, operatorHosts),
     section(
-      "secrets",
+      "Secrets",
       secrets.length === 0
         ? h("p", null, "None to configure.")
         : list(secrets.map((s) => h("span", { class: "hv-plugin-secret" }, h("span", { class: "hv-plugin-secret-name" }, s.name), mono(s.key), s.description && h("span", { class: "hv-sub" }, s.description)))),
     ),
-    dependencies.length > 0 && section("depends on", list(dependencies.map((d) => [mono(d.id), " ", h("span", { class: "hv-muted" }, d.version || "*")]))),
-    security && section("security", prose(security, 2)),
+    dependencies.length > 0 && section("Depends on", list(dependencies.map((d) => [mono(d.id), " ", h("span", { class: "hv-muted" }, d.version || "*")]))),
+    security && section("Security", prose(security, 2)),
   ];
 }
 
@@ -181,7 +183,7 @@ export function lexiconsPanel({ lexicons, installed, recordScripts, href }: Lexi
       ),
     ),
     section(
-      "if it's removed",
+      "If it's removed",
       h("p", null, installed ? "Removing it asks, for each lexicon it installed, whether to keep it as your own or remove it with the records indexed under it." : "If you remove it later, you choose for each lexicon it installed: keep it as your own, or remove it with the records indexed under it."),
       shared && h("p", null, "Lexicons held by another source stay where they are."),
     ),
@@ -203,7 +205,7 @@ export function scriptsPanel({ report, recordScripts, lexicons, hooks = [] }: Sc
   const collections = [...new Set([...recordScripts, ...recordScriptCollections(report)])];
   return [
     section(
-      "record scripts",
+      "Record scripts",
       any
         ? h("p", null, "It runs its own script on every record this instance indexes, in any collection, before yours.")
         : collections.length === 0
@@ -233,6 +235,6 @@ export function scriptsPanel({ report, recordScripts, lexicons, hooks = [] }: Sc
               ),
             ],
     ),
-    hooks.length > 0 && section("hooks", h("p", null, "Each runs a script you write, named ", mono("hook:<plugin>/<name>"), "."), list(hooks.map((hook) => [mono(hook.name), hook.description && h("span", { class: "hv-sub hv-plugin-under" }, hook.description)]))),
+    hooks.length > 0 && section("Hooks", h("p", null, "Each runs a script you write, named ", mono("hook:<plugin>/<name>"), "."), list(hooks.map((hook) => [mono(hook.name), hook.description && h("span", { class: "hv-sub hv-plugin-under" }, hook.description)]))),
   ];
 }

@@ -148,16 +148,15 @@ export const thirdPartyWarning = (url = false) =>
  * the browser.
  */
 export function publisherIdentity(api: AdminApi, did: string, official: boolean, signal: AbortSignal): HTMLElement {
-  const handle = h("span", { class: "hv-muted" }, "checking…");
-  void actorFor(api, did).then(
-    (actor) => {
-      if (signal.aborted) return;
-      if (actor.handle) handle.replaceWith(h("span", null, `@${actor.handle}`));
-      else handle.textContent = "no verified handle";
-    },
-    () => !signal.aborted && (handle.textContent = "no verified handle"),
-  );
-  return h("span", { class: "hv-inline" }, handle, h("span", { class: "hv-mono hv-break" }, did), official ? badge("official", "accent") : badge("third party", "danger"));
+  const name = h("span", { class: "hv-mono hv-break" }, did);
+  const under = h("span", { class: "hv-mono hv-break hv-sub hv-plugin-under", hidden: true }, did);
+  void actorFor(api, did).then((actor) => {
+    if (signal.aborted || !actor.handle) return;
+    name.className = "";
+    name.textContent = actor.handle;
+    under.hidden = false;
+  });
+  return h("span", null, h("span", { class: "hv-inline" }, name, official ? badge("official", "accent") : badge("third party", "danger")), under);
 }
 
 /** What each lexicon starts as: kept where the viewer may keep one, else removed where they may remove one, else unchosen. */

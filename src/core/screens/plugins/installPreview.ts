@@ -4,29 +4,26 @@ import { acceptance, capabilitiesByRisk, INCOMPATIBLE, metadataOf, type Catalogu
 import { isPreviewChanged } from "../../data/pluginReload";
 import { badge } from "../../dom/bits";
 import { confirming } from "../../dom/confirm";
-import { copyButton } from "../../dom/copy";
 import { ariaDisabled, button, fact, h, loading, redraw, skeleton, type Child } from "../../dom/h";
 import { host } from "../../dom/host";
 import { failed, resource } from "../../dom/resource";
 import { corePaths } from "../../routes";
 import { toast } from "../../ui/toasts";
 import { forgetExecutors } from "../jobs/backfill";
-import { lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
+import { description, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
 import { consentBox, notice, publisherIdentity, thirdPartyWarning } from "./parts";
 import { defaultChannel, installBlocked, installPlan, recordScriptCollections } from "./rules";
 
 /** A plugin's heading, as the DS PageHeader writes it: the page's, or, in a sheet whose head names the kind, a level lower. */
 export function pluginHeader({
   title,
-  subtitle,
-  copy,
+  lede,
   sheet = false,
   meta,
   actions,
 }: {
   title: string;
-  subtitle: string;
-  copy: HTMLTemplateElement;
+  lede?: string | null;
   sheet?: boolean;
   meta?: Child;
   actions?: Child;
@@ -38,7 +35,7 @@ export function pluginHeader({
       "div",
       { class: "hv-page-header-heading" },
       h(sheet ? "h3" : "h1", { class: "hv-page-header-title" }, title),
-      h("p", { class: "hv-page-header-subtitle" }, subtitle, copyButton(copy, subtitle, "Copy")),
+      lede && h("p", { class: "hv-page-intro-lede" }, lede),
       meta && h("div", null, meta),
     ),
     actions && h("div", { class: "hv-page-header-actions" }, actions),
@@ -268,7 +265,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
     const chosen = current.pinned ? undefined : project?.channels[current.channel];
     const blocked = installBlocked(project, channel, chosen);
     redraw(slot, [
-      pluginHeader({ title: p.name, subtitle: p.id, copy: ctx.copy, sheet: ctx.sheet }),
+      pluginHeader({ title: p.name, lede: p.description, sheet: ctx.sheet }),
       h(
         "div",
         { class: "hv-stack" },
@@ -278,6 +275,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         versions(p.registry?.version ?? p.version),
         pluginFacts({
           name: p.id,
+          copy: ctx.copy,
           type: p.type,
           namespace: p.namespace,
           metadata: metadataOf(project?.metadata, p),
@@ -286,9 +284,9 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
             : h("span", { class: "hv-inline" }, h("span", { class: "hv-mono hv-break" }, manifest ?? ""), badge("not from the registry", "warning")),
           extra: [fact("Version", h("span", { class: "hv-mono" }, p.registry?.version ?? p.version))],
         }),
-        p.description && h("p", { class: "hv-prose" }, p.description),
+        project?.sections.description && description(project.sections),
         permissionsPanel({ report: p.capabilities, allowedHosts: p.allowedHosts, secrets: p.requiredSecrets, dependencies: p.dependencies, security: project?.sections.security }),
-        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "lexicons" }, h("h2", { class: "hv-section-title" }, "lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts: recordScriptCollections(p.capabilities) })),
+        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "Lexicons" }, h("h2", { class: "hv-section-title hv-plugin-title" }, "Lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts: recordScriptCollections(p.capabilities) })),
         recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
         failure && h("p", { class: "hv-field-error", role: "alert" }, failure),
         !ctx.foot && foot,

@@ -149,8 +149,7 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
       $("[data-slot=header]"),
       pluginHeader({
         title: found.name,
-        subtitle: found.id,
-        copy,
+        lede: found.description,
         meta: installed && badge(`installed ${installed.version}`, "success"),
         actions: installed
           ? h("a", { class: "hv-button hv-button--primary", href: `${basePath}${corePaths.plugin(installed.id)}` }, h("span", { class: "hv-button-body" }, "Open"))
@@ -165,9 +164,9 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
     ]);
     redraw(
       $("[data-part=registry] [data-slot=facts]"),
-      pluginFacts({ name: found.id, type: found.type, metadata: found.metadata, channels: found.channels, publisher: publisherIdentity(api, did, found.official, signal) }),
+      pluginFacts({ name: found.id, copy, type: found.type, metadata: found.metadata, channels: found.channels, publisher: publisherIdentity(api, did, found.official, signal) }),
     );
-    redraw(panels("overview"), description(found.sections, found.description));
+    redraw(panels("overview"), description(found.sections));
     redraw($("[data-part=registry] [data-slot=installation]"), installation(found.sections));
     drawUsage(found, null);
     if (found.type === "library" && !found.metadata.namespace) drawManifest();

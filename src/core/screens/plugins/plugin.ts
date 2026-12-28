@@ -469,8 +469,7 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
       headerSlot,
       pluginHeader({
         title: plugin.name,
-        subtitle: plugin.id,
-        copy,
+        lede: plugin.description,
         actions: [
           updatable &&
             button({ variant: "primary", "data-keep": "plugin-update", "data-needs": "plugins:create", onclick: (event: Event) => startUpdate(event.currentTarget as Element) }, `Update to ${plugin.latestVersion}`),
@@ -501,6 +500,7 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
       $("[data-slot=facts]"),
       pluginFacts({
         name: plugin.id,
+        copy,
         type: plugin.type,
         namespace: plugin.namespace,
         metadata: metadataOf(project?.metadata, plugin),
@@ -520,7 +520,7 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
         ],
       }),
     );
-    redraw(panel("overview"), description(project?.sections ?? {}, plugin.description));
+    redraw(panel("overview"), description(project?.sections ?? {}));
     redraw($("[data-slot=installation]"), installation(project?.sections ?? {}));
     const usage = $<HTMLElement>("[data-slot=usage]");
     usage.hidden = !(plugin.type === "library" && plugin.namespace);
