@@ -14,7 +14,7 @@ import { memberNames } from "../../ui/memberName";
 import { toast } from "../../ui/toasts";
 import { backfillView } from "./backfillDetail";
 import { resumable, restartsUnlessPaused } from "./backfillRules";
-import { duration, isActive, isBackfill, jobNote, jobOutcome, progressLine } from "./jobFormat";
+import { duration, isActive, isBackfill, jobNote, jobOutcome, progressLine, retryable } from "./jobFormat";
 import { jobLogs } from "./logs";
 import { backfillProgressView, jobStats } from "./progress";
 import { summaryOf, type ProgressPoint } from "./stats";
@@ -24,11 +24,13 @@ const POLL_MS = 3000;
 const MOVING = ["pending", "running", "pausing", "cancelling"];
 const muted = (text: string) => h("span", { class: "hv-muted" }, text);
 
+type JobAction = "pause" | "resume" | "retry";
+
 /**
  * One job (GET /admin/jobs/:id) in a sheet over the list: its status and
  * timing, its error if it failed, what its script logged, and its input,
- * progress, and result as JSON. Pause, resume, and cancel where its state
- * allows them. Closing it goes back to the list.
+ * progress, and result as JSON. Pause, resume, retry, and cancel where its
+ * state allows them. Closing it goes back to the list.
  */
 export function jobSheet(root: HTMLElement, instance: CoreInstance, id: string, signal: AbortSignal): void {
   const { api, basePath } = instance;
@@ -40,7 +42,7 @@ export function jobSheet(root: HTMLElement, instance: CoreInstance, id: string, 
   const name = memberNames(api, signal);
   const history: ProgressPoint[] = [];
   const detail = resource(() => api.getJob(id), draw, signal);
-  let busy: "pause" | "resume" | null = null;
+  let busy: JobAction | null = null;
   let logsActive: ((active: boolean) => void) | undefined;
   let code = "";
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -65,11 +67,11 @@ export function jobSheet(root: HTMLElement, instance: CoreInstance, id: string, 
   );
   signal.addEventListener("abort", stop);
 
-  const act = async (action: "pause" | "resume") => {
+  const act = async (action: JobAction) => {
     busy = action;
     draw();
     try {
-      await (action === "pause" ? api.pauseJob(id) : api.resumeJob(id));
+      await (action === "pause" ? api.pauseJob(id) : action === "resume" ? api.resumeJob(id) : api.retryJob(id));
       detail.reload();
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : "That didn't work.", "error");
@@ -86,13 +88,14 @@ export function jobSheet(root: HTMLElement, instance: CoreInstance, id: string, 
     // A backfill's controls are HappyView's backfill routes, which ask for backfill:create.
     const needs = b ? "backfill:create" : "jobs:manage";
     const shown: HTMLElement[] = [];
-    const press = (action: "pause" | "resume", variant: "primary" | "secondary", label: string) => {
+    const press = (action: JobAction, variant: "primary" | "secondary", label: string) => {
       const pressed = button({ variant, "data-keep": "job-run", "data-needs": needs, onclick: () => busy || void act(action) }, label);
       if (busy === action) loading(pressed, true);
       shown.push(pressed);
     };
     if (job.status === "running") press("pause", "secondary", "Pause");
     if (b ? resumable(job, b) : job.status === "paused") press("resume", "primary", "Resume");
+    if (retryable(job)) press("retry", "primary", "Retry");
     if (isActive(job) && job.status !== "cancelling" && !(b && restartsUnlessPaused(b))) {
       shown.push(
         button(

@@ -2982,6 +2982,14 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
         }
       }),
 
+    retryJob: (id) =>
+      write(() => {
+        const job = jobs.find((j) => j.id === id);
+        if (!job) throw new AdminApiError("not-found", "job not found", { status: 404 });
+        if (job.status !== "failed") throw new AdminApiError("invalid", `only a failed job can be retried; this one is ${job.status}`, { status: 409 });
+        Object.assign(job, { status: "pending", error: null, result: null, startedAt: null, completedAt: null, retries: 0 });
+      }),
+
     listEvents: (query = {}) =>
       read((): EventPage => {
         const list = (mode === "empty" ? [] : events)

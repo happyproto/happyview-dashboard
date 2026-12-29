@@ -214,6 +214,8 @@ export interface AdminApi {
   cancelJob(id: string): Promise<void>;
   pauseJob(id: string): Promise<void>;
   resumeJob(id: string): Promise<void>;
+  /** Queue a failed job again as the same job, from the start. */
+  retryJob(id: string): Promise<void>;
   /** What the job's script logged, oldest first. `after` is a line's id: only lines after it come back. */
   getJobLogs(id: string, query?: { after?: string; limit?: number }): Promise<JobLogPage>;
 
