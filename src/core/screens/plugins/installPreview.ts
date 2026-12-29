@@ -11,8 +11,8 @@ import { corePaths } from "../../routes";
 import { toast } from "../../ui/toasts";
 import { forgetExecutors } from "../jobs/backfill";
 import { lexiconConflict, type ConflictLinks } from "./conflict";
-import { description, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
-import { consentBox, notice, publisherIdentity, thirdPartyWarning } from "./parts";
+import { description, lexiconsPanel, networkLexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
+import { actorIdentity, consentBox, notice, publisherIdentity, thirdPartyWarning } from "./parts";
 import { defaultChannel, installBlocked, installPlan, recordScriptCollections } from "./rules";
 
 /** A plugin's heading, as the DS PageHeader writes it: the page's, or, in a sheet whose head names the kind, a level lower. */
@@ -57,6 +57,8 @@ export type InstallContext = {
   /** Asks before installing from a third party or a URL. */
   confirm: HTMLDialogElement;
   sheet?: boolean;
+  /** The viewer holds lexicons:create, which declaring network lexicons needs. */
+  mayDeclare: boolean;
 };
 
 let lists = 0;
@@ -109,7 +111,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         manifest
           ? { url: manifest, sha256: p.sha256 }
           : { registry: current.pinned ? { did, name, version: current.version! } : { did, name, channel: current.channel, expectedVersion: p.registry?.version ?? p.version } },
-        acceptance(p.capabilities, p.lexicons),
+        acceptance(p.capabilities, p.lexicons, p.networkLexicons),
         p.previewDigest,
         p.lexicons.filter((l) => l.updatable && updating.has(l.id)).map((l) => l.id),
       )
@@ -280,15 +282,18 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
     const current = plan();
     const caps = capabilitiesByRisk(p.capabilities);
     // Installing a lexicon is part of what's agreed to, as a capability is.
-    const asks = caps.length > 0 || p.lexicons.length > 0;
+    const asks = caps.length > 0 || p.lexicons.length > 0 || p.networkLexicons.length > 0;
     const chosen = current.pinned ? undefined : project?.channels[current.channel];
     const blocked = installBlocked(project, channel, chosen);
+    const undeclarable = p.networkLexicons.length > 0 && !ctx.mayDeclare;
+    const refused = Boolean(blocked) || undeclarable || p.networkLexicons.some((d) => d.problem);
     redraw(slot, [
       pluginHeader({ title: p.name, lede: p.description, sheet: ctx.sheet }),
       h(
         "div",
         { class: "hv-stack" },
         blocked && notice(blocked, true),
+        undeclarable && notice("Installing it needs the lexicons:create permission, because it declares network lexicons.", true),
         !project?.official && thirdPartyWarning(!project),
         (project?.lifecycleState === "deprecated" || chosen?.state === "deprecated") && notice("Deprecated by its publisher. It still installs."),
         versions(p.registry?.version ?? p.version),
@@ -317,6 +322,13 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
               update: { chosen: updating, toggle: (id, on) => void (on ? updating.add(id) : updating.delete(id)) },
             }),
           ),
+        p.networkLexicons.length > 0 &&
+          h(
+            "section",
+            { class: "hv-section", "aria-label": "network lexicons" },
+            h("h2", { class: "hv-section-title" }, "network lexicons"),
+            networkLexiconsPanel(p.networkLexicons, (did) => actorIdentity(api, did, signal)),
+          ),
         recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
         failure !== null && installFailure(failure),
         !ctx.foot && foot,
@@ -324,7 +336,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
     ]);
     press.querySelector(".hv-button-body > span:last-child")!.textContent = `Install ${version ? `${p.name} ${version}` : p.name}`;
     loading(press, installing);
-    ariaDisabled(press, installing || Boolean(blocked) || (asks && !consent));
+    ariaDisabled(press, installing || refused || (asks && !consent));
     // The consent and the button it unlocks, side by side in the sheet's footer.
     redraw(
       foot,
@@ -334,7 +346,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         asks
           ? consentBox("Allow these permissions", consent, (on) => {
               consent = on;
-              ariaDisabled(press, installing || Boolean(blocked) || !consent);
+              ariaDisabled(press, installing || refused || !consent);
             })
           : h("span"),
         press,

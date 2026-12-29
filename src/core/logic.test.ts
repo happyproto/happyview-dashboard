@@ -174,6 +174,7 @@ describe("screen logic", () => {
       json: {},
       handlerSlots: [],
       settings: { tokenCost: 5, defaultTokenCost: 3, autoPublish: true },
+      declaredBy: [],
     } as LexiconDetail;
     expect(settingsPatch(lexicon, { tokenCost: "5", autoPublish: true })).toEqual({});
     expect(settingsPatch(lexicon, { tokenCost: "", autoPublish: false })).toEqual({ tokenCost: null, autoPublish: false });

@@ -49,7 +49,7 @@ const sheet = async (read: PluginPreview, answer?: unknown) => {
   confirm.innerHTML = `<h2 class="hv-dialog-title"></h2><div class="hv-dialog-body"><p data-slot="body"></p><p data-slot="error"></p></div><button data-confirm><span class="hv-button-body"><span></span></span></button>`;
   const copy = document.createElement("template");
   copy.innerHTML = `<button data-hv-copy></button>`;
-  installPreview(slot, { api, basePath: "", project: groups, copy, confirm }, new AbortController().signal);
+  installPreview(slot, { api, basePath: "", project: groups, copy, confirm, mayDeclare: true }, new AbortController().signal);
   await settle();
   const install = async () => {
     const consent = [...slot.querySelectorAll<HTMLLabelElement>("label")].find((l) => l.textContent?.includes("Allow these permissions"))!.querySelector("input")!;

@@ -1,4 +1,4 @@
-import { capabilitiesByRisk, NO_METADATA, type Capability, type CapabilityReport, type CataloguePlugin, type LexiconHolder, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
+import { capabilitiesByRisk, NO_METADATA, type Capability, type CapabilityReport, type CataloguePlugin, type DeclaredLexicon, type LexiconHolder, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
 import { changeText, type LexiconMatch } from "../../data/lexiconChanges";
 import { badge } from "../../dom/bits";
 import { copyButton } from "../../dom/copy";
@@ -222,6 +222,49 @@ export function lexiconsPanel({ lexicons, installed, recordScripts, href, update
       others && h("p", null, "Lexicons another source holds stay where they are."),
     ),
   ];
+}
+
+const declaredStanding = (d: DeclaredLexicon): HTMLElement =>
+  d.match === "incompatible"
+    ? badge(d.heldBy ? `${heldWords("held", d.heldBy)}, incompatible` : "incompatible", "danger")
+    : d.heldBy
+      ? badge([heldWords(d.heldBy.kind === "network" ? "shared" : "held", d.heldBy), d.match && MATCH_WORDS[d.match]].filter(Boolean).join(", "), "neutral")
+      : badge("tracks it", "accent");
+
+/** The network lexicons a plugin declares: who publishes each, where it stands here, and why an install would be refused for it. */
+export function networkLexiconsPanel(declared: readonly DeclaredLexicon[], publisher: (did: string) => Node): HTMLElement {
+  return h(
+    "div",
+    { class: "hv-table-wrap" },
+    h(
+      "table",
+      { class: "hv-table hv-table--keep-case" },
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Lexicon"), h("th", { scope: "col" }, "Publisher"), h("th", { scope: "col" }, "Here"))),
+      h(
+        "tbody",
+        null,
+        declared.map((d) =>
+          h(
+            "tr",
+            null,
+            h(
+              "th",
+              { scope: "row", class: "hv-mono" },
+              d.nsid,
+              d.changes.length > 0 && h("ul", { class: "hv-plugin-list hv-sub", role: "list", "aria-label": "How its copy differs" }, d.changes.map((c) => h("li", null, changeText(c)))),
+            ),
+            h("td", null, d.authorityDid ? publisher(d.authorityDid) : h("span", { class: "hv-sub" }, "unresolved")),
+            h(
+              "td",
+              null,
+              inline([!d.problem && declaredStanding(d), d.pinned && badge("pinned", "neutral"), d.bundled && badge("bundled copy", "neutral")].filter(Boolean)),
+              d.problem && h("p", { class: "hv-field-error hv-plugin-under" }, d.problem),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 export type ScriptsInput = {

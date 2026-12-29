@@ -5,6 +5,7 @@ import { button, emptyState, h, loading, redraw, skeleton } from "../../dom/h";
 import { failed, resource, viewState, type Resource } from "../../dom/resource";
 import { corePaths, resolveCoreRoute } from "../../routes";
 import { onInstance, relativePath } from "../../shell/instanceFrame";
+import { viewing } from "../../shell/viewer";
 import { installPreview, pluginHeader } from "./installPreview";
 import { description, installation, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
 import { publisherIdentity, releases, thirdPartyWarning } from "./parts";
@@ -25,6 +26,7 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
   root.hidden = route.screen !== "plugin-install" && route.screen !== "plugin-install-url";
   if (root.hidden) return;
   const copy = $<HTMLTemplateElement>("template[data-copy]");
+  const mayDeclare = viewing(instance).holds("lexicons:create");
   const confirm = $<HTMLDialogElement>("#plugin-third-party");
   const registryPart = $<HTMLElement>("[data-part=registry]");
   const urlPart = $<HTMLElement>("[data-part=url]");
@@ -40,7 +42,7 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
       "click",
       () => {
         ask.hidden = true;
-        installPreview($("[data-part=url] [data-slot=preview]"), { api, basePath, manifest, copy, confirm }, signal);
+        installPreview($("[data-part=url] [data-slot=preview]"), { api, basePath, manifest, copy, confirm, mayDeclare }, signal);
       },
       { signal, once: true },
     );
@@ -69,7 +71,7 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
     sheet.querySelector<HTMLElement>(".hv-dialog-title")!.textContent = `Install ${found.name}`;
     installPreview(
       sheet.querySelector<HTMLElement>("[data-slot=preview]")!,
-      { api, basePath, project: found, version, copy, foot: sheet.querySelector<HTMLElement>("[data-slot=foot]")!, confirm, sheet: true },
+      { api, basePath, project: found, version, copy, foot: sheet.querySelector<HTMLElement>("[data-slot=foot]")!, confirm, sheet: true, mayDeclare },
       AbortSignal.any([signal, installing.signal]),
     );
     openDialog(sheet, opener);

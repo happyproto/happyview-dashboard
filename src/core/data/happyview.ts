@@ -145,6 +145,7 @@ type WireLexicon = {
   created_at: string | null;
   updated_at: string | null;
   lexicon_json?: unknown;
+  declared_by?: unknown;
   token_cost?: number | null;
   /** Absent on releases before the per-lexicon switch. */
   rate_limited?: boolean;
@@ -1348,6 +1349,7 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
           autoPublish: publication?.rule_id ? publication.auto_publish : null,
         },
         resolution: dnsOne ? toResolution(dnsOne, covering(publishingMap, domain)) : undefined,
+        declaredBy: strings(wire.declared_by),
       };
     },
 

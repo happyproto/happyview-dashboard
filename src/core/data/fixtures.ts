@@ -123,6 +123,7 @@ const relayManifest: PluginPreview = {
     undeclared: [],
   },
   lexicons: [],
+  networkLexicons: [],
   sha256: "ef".repeat(32),
   previewDigest: null,
 };
@@ -153,6 +154,7 @@ const modqManifest: PluginPreview = {
     undeclared: [],
   },
   lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [], updatable: false }],
+  networkLexicons: [],
   sha256: "78".repeat(32),
   previewDigest: null,
 };
@@ -172,6 +174,23 @@ const groupsManifest: PluginPreview = {
     { id: "org.atgrp.invite", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [], updatable: false },
   ],
 };
+/** A URL plugin that declares network lexicons rather than shipping its own copies. */
+const FEEDS_MANIFEST = "https://plugins.example.com/feeds/manifest.json";
+const feedsManifest: PluginPreview = {
+  ...modqManifest,
+  id: "feeds",
+  name: "Feeds",
+  description: "Custom feeds over posts and likes.",
+  namespace: "feeds",
+  allowedHosts: [],
+  capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] },
+  lexicons: [],
+  networkLexicons: [
+    { nsid: "app.bsky.feed.post", authorityDid: "did:plc:z72i7hdynmk6r22z27h6tvur", cid: "bafyreib2rxk3rh6kzwq", pinned: null, bundled: false, heldBy: { kind: "network" }, match: "identical", changes: [], problem: null },
+    { nsid: "app.bsky.feed.like", authorityDid: "did:plc:z72i7hdynmk6r22z27h6tvur", cid: "bafyreia4l5h2bd4ckzm", pinned: "bafyreia4l5h2bd4ckzm", bundled: true, heldBy: null, match: null, changes: [], problem: null },
+    { nsid: "com.example.feeds.ranking", authorityDid: null, cid: null, pinned: null, bundled: false, heldBy: null, match: null, changes: [], problem: "'com.example.feeds.ranking' can't be fetched from its authority (no DNS record), and the plugin ships no copy of it" },
+  ],
+};
 /** A URL plugin whose record scripts cover lexicons held here in a different copy. */
 const CONFLICT_MANIFEST = "https://plugins.example.com/groups-next/manifest.json";
 
@@ -179,6 +198,7 @@ const manifests = new Map<string, PluginPreview>([
   [RELAY_MANIFEST, relayManifest],
   [MODQ_MANIFEST, modqManifest],
   [GROUPS_MANIFEST, groupsManifest],
+  [FEEDS_MANIFEST, feedsManifest],
 ]);
 
 type FixtureLexicon = {
@@ -2583,6 +2603,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
             return { trigger: slot.trigger, scriptId: id, script: script && summarizeScript(script) };
           }),
           resolution: lexicon.source === "network" ? undefined : { ...resolutionOf(lexicon), found: expected },
+          declaredBy: lexicon.nsid === "app.bsky.actor.profile" ? ["steam"] : [],
         };
       }),
 
@@ -3850,7 +3871,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           }
           const known = manifests.get(origin.url);
           if (known) return structuredClone(known);
-          return { id: "custom-plugin", name: "Custom plugin", version: "0.1.0", description: "Installed from a manifest URL.", type: "library", namespace: "custom", languageId: null, extensions: [], requiredSecrets: [], dependencies: [], allowedHosts: [], capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] }, lexicons: [], sha256: "ab".repeat(32), previewDigest: null };
+          return { id: "custom-plugin", name: "Custom plugin", version: "0.1.0", description: "Installed from a manifest URL.", type: "library", namespace: "custom", languageId: null, extensions: [], requiredSecrets: [], dependencies: [], allowedHosts: [], capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] }, lexicons: [], networkLexicons: [], sha256: "ab".repeat(32), previewDigest: null };
         }
         const project = catalogue.find((c) => c.publisherDid === origin.registry.did && c.id === origin.registry.name);
         if (!project) throw new AdminApiError("not-found", "The registry doesn't list that plugin.", { status: 404 });
@@ -3872,6 +3893,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
             ? { declared: [{ name: "network:request:defined", risk: "medium", description: "Make HTTP requests to the hosts you allow." }, { name: "secrets:read", risk: "high", description: "Read its own secrets." }], requiredByImports: [], undeclared: [] }
             : { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] },
           lexicons: [],
+          networkLexicons: [],
           sha256: "cd".repeat(32),
           previewDigest: null,
           registry: { did: project.publisherDid ?? "", name: project.id, channel, version, state: project.channels[channel]?.state ?? "active" },
