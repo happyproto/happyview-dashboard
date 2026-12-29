@@ -327,7 +327,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
             "section",
             { class: "hv-section", "aria-label": "network lexicons" },
             h("h2", { class: "hv-section-title" }, "network lexicons"),
-            networkLexiconsPanel(p.networkLexicons, (did) => actorIdentity(api, did, signal)),
+            networkLexiconsPanel(p.networkLexicons, (did) => actorIdentity(api, did, signal, { truncate: true })),
           ),
         recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
         failure !== null && installFailure(failure),

@@ -8,6 +8,7 @@ import type { CoreInstance } from "../../shell/instance";
 import { withDom } from "../../testing/dom";
 import { detailsTab } from "../lexicons/detailsTab";
 import { networkLexiconsPanel } from "./detail";
+import { actorIdentity } from "./parts";
 import { installPreview } from "./installPreview";
 
 withDom();
@@ -94,6 +95,15 @@ describe("declared network lexicons", () => {
     expect(rows[2]).toContain("held, added by hand, incompatible");
     expect(rows[2]).toContain("defs.main: changes the record key");
     expect(rows[2]).toContain("unresolved");
+  });
+
+  test("an unresolved publisher's DID stays on one line, whole in its title", () => {
+    const api = { resolveIdentity: () => new Promise(() => {}) } as unknown as AdminApi;
+    const shown = actorIdentity(api, "did:plc:z72i7hdynmk6r22z27h6tvur", new AbortController().signal, { truncate: true }).querySelector("span")!;
+    expect(shown.className).toContain("hv-plugin-truncate");
+    expect(shown.getAttribute("title")).toBe("did:plc:z72i7hdynmk6r22z27h6tvur");
+    const plain = actorIdentity(api, "did:plc:x", new AbortController().signal).querySelector("span")!;
+    expect(plain.hasAttribute("title")).toBe(false);
   });
 
   test("the install sheet lists them and accepts their NSIDs", async () => {

@@ -148,13 +148,14 @@ export const thirdPartyWarning = (url = false) =>
  * official registry publisher. Checked both ways by the instance, never by
  * the browser.
  */
-/** An account's handle once it resolves, with its DID under it; the DID alone until then. */
-export function actorIdentity(api: AdminApi, did: string, signal: AbortSignal, mark?: HTMLElement): HTMLElement {
-  const name = h("span", { class: "hv-mono hv-break" }, did);
-  const under = h("span", { class: "hv-mono hv-break hv-sub hv-plugin-under", hidden: true }, did);
+/** An account's handle once it resolves, with its DID under it; the DID alone until then. `truncate` keeps each on one line, the full DID in its title. */
+export function actorIdentity(api: AdminApi, did: string, signal: AbortSignal, { mark, truncate = false }: { mark?: HTMLElement; truncate?: boolean } = {}): HTMLElement {
+  const fit = truncate ? "hv-plugin-truncate" : "hv-break";
+  const name = h("span", { class: `hv-mono ${fit}`, title: truncate ? did : undefined }, did);
+  const under = h("span", { class: `hv-mono ${fit} hv-sub hv-plugin-under`, title: truncate ? did : undefined, hidden: true }, did);
   void actorFor(api, did).then((actor) => {
     if (signal.aborted || !actor.handle) return;
-    name.className = "";
+    name.className = truncate ? fit : "";
     name.textContent = actor.handle;
     under.hidden = false;
   });
@@ -162,7 +163,7 @@ export function actorIdentity(api: AdminApi, did: string, signal: AbortSignal, m
 }
 
 export const publisherIdentity = (api: AdminApi, did: string, official: boolean, signal: AbortSignal): HTMLElement =>
-  actorIdentity(api, did, signal, official ? badge("official", "accent") : badge("third party", "danger"));
+  actorIdentity(api, did, signal, { mark: official ? badge("official", "accent") : badge("third party", "danger") });
 
 /** What each lexicon starts as: kept where the viewer may keep one, else removed where they may remove one, else unchosen. */
 export const firstDisposal = (may: Record<LexiconDisposal, boolean>): LexiconDisposal | undefined => (may.keep ? "keep" : may.remove ? "remove" : undefined);
