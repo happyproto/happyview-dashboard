@@ -3917,7 +3917,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           hooks: [],
         };
         installed.push(plugin);
-        return structuredClone(plugin);
+        return { ...structuredClone(plugin), notUpdatedLexicons: [] };
       }),
 
     reloadPlugin: (id, input = {}) =>

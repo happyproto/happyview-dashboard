@@ -122,6 +122,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
       });
     forgetExecutors(api);
     toast(`Installed ${installed.name} ${installed.version}.`);
+    for (const { id, reason } of installed.notUpdatedLexicons) toast(reason ? `Kept this instance's copy of ${id}: ${reason.replace(/\.$/, "")}.` : `Kept this instance's copy of ${id}.`, "error");
     host().navigate(`${basePath}${corePaths.plugin(installed.id)}`);
   };
 
@@ -304,12 +305,18 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         }),
         project?.sections.description && description(project.sections),
         permissionsPanel({ report: p.capabilities, allowedHosts: p.allowedHosts, secrets: p.requiredSecrets, dependencies: p.dependencies, security: project?.sections.security }),
-        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "lexicons" }, h("h2", { class: "hv-section-title" }, "lexicons"), lexiconsPanel({
+        p.lexicons.length > 0 &&
+          h(
+            "section",
+            { class: "hv-section", "aria-label": "lexicons" },
+            h("h2", { class: "hv-section-title" }, "lexicons"),
+            lexiconsPanel({
               lexicons: p.lexicons,
               installed: false,
               recordScripts: recordScriptCollections(p.capabilities),
               update: { chosen: updating, toggle: (id, on) => void (on ? updating.add(id) : updating.delete(id)) },
-            })),
+            }),
+          ),
         recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
         failure !== null && installFailure(failure),
         !ctx.foot && foot,

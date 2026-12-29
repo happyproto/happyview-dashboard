@@ -2,7 +2,7 @@ import { AdminApiError, kindForStatus, lexiconQueryString, listQueryString, SPAC
 import { safeUrl } from "../safeUrl";
 import { handlerSlots, scriptId, splitScriptId } from "./handlers";
 import { nsidAuthority } from "./nsid";
-import { acceptanceBody, disposalQuery, LEXICON_CONFLICT, needsNewerHappyView, originBody, previewedBody, toCatalogue, toInstalled, toHeldLexicons, toPreview, toSettings, type WireCatalogue, type WirePlugin, type WirePreview, type WireSetting } from "./plugins";
+import { acceptanceBody, disposalQuery, LEXICON_CONFLICT, needsNewerHappyView, originBody, previewedBody, toCatalogue, toInstalled, toHeldLexicons, toNotUpdated, toPreview, toSettings, type WireCatalogue, type WirePlugin, type WirePreview, type WireSetting } from "./plugins";
 import type {
   AccessGrant,
   GrantScope,
@@ -2039,14 +2039,13 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
     },
 
     async installPlugin(origin, accepted, previewDigest, updateLexicons = []) {
-      return toInstalled(
-        await request<WirePlugin>("POST", "/admin/plugins", {
-          ...originBody(origin),
-          ...acceptanceBody(accepted),
-          ...previewedBody(previewDigest),
-          ...(updateLexicons.length ? { update_lexicons: [...updateLexicons] } : {}),
-        }).catch(newerHappyView),
-      );
+      const wire = await request<WirePlugin & { not_updated_lexicons?: unknown }>("POST", "/admin/plugins", {
+        ...originBody(origin),
+        ...acceptanceBody(accepted),
+        ...previewedBody(previewDigest),
+        ...(updateLexicons.length ? { update_lexicons: [...updateLexicons] } : {}),
+      }).catch(newerHappyView);
+      return { ...toInstalled(wire), notUpdatedLexicons: toNotUpdated(wire.not_updated_lexicons) };
     },
 
     async reloadPlugin(id, input = {}) {

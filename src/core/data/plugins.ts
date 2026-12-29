@@ -401,6 +401,14 @@ export function needsNewerHappyView(cause: unknown, running: string | null): Adm
   return new AdminApiError("invalid", `This version needs a newer HappyView: ${runs}. Upgrade HappyView, or install an older version.`, options);
 }
 
+/** An `update_lexicons` id the install didn't update, and why. */
+export type NotUpdatedLexicon = { id: string; reason: string };
+
+export const toNotUpdated = (wire: unknown): NotUpdatedLexicon[] =>
+  Array.isArray(wire)
+    ? wire.flatMap((n: { id?: unknown; reason?: unknown } | null) => (n && typeof n.id === "string" ? [{ id: n.id, reason: typeof n.reason === "string" ? n.reason : "" }] : []))
+    : [];
+
 export function toInstalled(p: WirePlugin): InstalledPlugin {
   return {
     id: p.id,

@@ -3,6 +3,7 @@ import type { AdminApi } from "../../data/api";
 import { createHappyViewAdapter, type AdminRequest } from "../../data/happyview";
 import { toPreview, type CataloguePlugin, type PluginPreview } from "../../data/plugins";
 import { withDom } from "../../testing/dom";
+import { showing } from "../../ui/toasts";
 import { installPreview } from "./installPreview";
 
 withDom();
@@ -33,14 +34,14 @@ const tick = (input: HTMLInputElement) => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const sheet = async (read: PluginPreview) => {
+const sheet = async (read: PluginPreview, answer?: unknown) => {
   const installs: (readonly string[] | undefined)[] = [];
   const api = {
     previewPlugin: () => Promise.resolve(read),
     resolveIdentity: (did: string) => Promise.resolve({ did, handle: null }),
     installPlugin: (_o: unknown, _a: unknown, _d: unknown, update?: readonly string[]) => {
       installs.push(update);
-      return Promise.reject(new Error("stop"));
+      return answer ? Promise.resolve(answer) : Promise.reject(new Error("stop"));
     },
   } as unknown as AdminApi;
   const slot = document.createElement("div");
@@ -85,6 +86,13 @@ describe("updating the instance's copy at install", () => {
     expect(plain.installs).toEqual([[]]);
   });
 
+  test("a lexicon the install didn't update is named, with why", async () => {
+    const answer = { id: "groups", name: "Groups", version: "1.0.0", notUpdatedLexicons: [{ id: "a.b.c", reason: "it changed after the install was checked" }] };
+    const { install } = await sheet(preview([shipped("a.b.c", { updatable: true })]), answer);
+    await install();
+    expect(showing().map((t) => [t.text, t.tone])).toContainEqual(["Kept this instance's copy of a.b.c: it changed after the install was checked.", "error"]);
+  });
+
   test("an older HappyView's preview shows no box", async () => {
     const { slot } = await sheet(preview([shipped("a.b.c")]));
     expect(boxes(slot)).toHaveLength(0);
@@ -94,12 +102,12 @@ describe("updating the instance's copy at install", () => {
     const bodies: unknown[] = [];
     const send = async ({ json }: AdminRequest) => {
       bodies.push(json);
-      return new Response(JSON.stringify({ id: "groups", name: "Groups", version: "1.0.0", plugin_type: "library" }), { status: 200 });
+      return new Response(JSON.stringify({ id: "groups", name: "Groups", version: "1.0.0", plugin_type: "library", ...(bodies.length === 1 ? { not_updated_lexicons: [{ id: "a.b.c", reason: "gone" }, { reason: "no id" }] } : {}) }), { status: 200 });
     };
     const api = createHappyViewAdapter({ send, defaultTokenCost: 3, extrasTimeoutMs: 50 });
     const accepted = { capabilities: [], collections: {}, hosts: [], lexicons: [] };
-    await api.installPlugin({ url: "https://example.com/manifest.json" }, accepted, null, ["a.b.c"]);
-    await api.installPlugin({ url: "https://example.com/manifest.json" }, accepted, null);
+    expect((await api.installPlugin({ url: "https://example.com/manifest.json" }, accepted, null, ["a.b.c"])).notUpdatedLexicons).toEqual([{ id: "a.b.c", reason: "gone" }]);
+    expect((await api.installPlugin({ url: "https://example.com/manifest.json" }, accepted, null)).notUpdatedLexicons).toEqual([]);
     expect((bodies[0] as Record<string, unknown>).update_lexicons).toEqual(["a.b.c"]);
     expect(bodies[1]).not.toHaveProperty("update_lexicons");
   });
