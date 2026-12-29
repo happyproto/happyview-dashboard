@@ -942,3 +942,12 @@ describe("a plugin built for a newer HappyView", () => {
     ]);
   });
 });
+
+describe("an internal error", () => {
+  test("names the id its log line is under", async () => {
+    const { api } = fakeInstance({ "GET /admin/plugins/official": { status: 500, body: { error: "Internal server error", correlationId: "00c0ffee00c0ffee" } } });
+    const refused = await api.listPluginCatalogue().catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(AdminApiError);
+    expect((refused as AdminApiError).message).toBe("Internal server error (00c0ffee00c0ffee)");
+  });
+});
