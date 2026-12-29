@@ -4,7 +4,7 @@ import { button, h, skeleton } from "./h";
 
 export type Loaded<T> =
   | { status: "loading" }
-  | { status: "error"; kind: AdminErrorKind; message: string; title?: string; code?: string; failures: number }
+  | { status: "error"; kind: AdminErrorKind; message: string; title?: string; code?: string; cause?: AdminApiError; failures: number }
   | {
       status: "ready";
       data: T;
@@ -59,6 +59,7 @@ export function resource<T>(load: () => Promise<T>, changed: () => void, signal:
             kind: cause instanceof AdminApiError ? cause.kind : "server",
             title: cause instanceof AdminApiError ? cause.title : undefined,
             code: cause instanceof AdminApiError ? cause.code : undefined,
+            cause: cause instanceof AdminApiError ? cause : undefined,
             message: cause instanceof Error ? cause.message : "Something went wrong.",
             failures,
           };

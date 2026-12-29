@@ -1,6 +1,7 @@
 /** Plugins (GET /admin/plugins and the registry catalogue), as HappyUI uses them. */
 
 import { AdminApiError } from "./api";
+import { toChanges, toMatch, type LexiconChange, type LexiconMatch } from "./lexiconChanges";
 
 export type CapabilityRisk = "low" | "medium" | "high" | "critical" | (string & {});
 export type Capability = {
@@ -19,15 +20,26 @@ export type SecretDefinition = { key: string; name: string; description: string 
 /** What holds a lexicon here other than the plugin: the deployed project, the operator, the network, or another plugin. */
 export type LexiconHolder = { kind: "project" | "manual" | "network" | "plugin"; id?: string };
 
-/** A lexicon a plugin ships, and what installing it does here: adds it, already owns it, or leaves it to the source that holds it. */
+/** A lexicon another source holds a different copy of, as a `LexiconConflict` refusal names it. */
+export type HeldLexicon = { id: string; heldBy: LexiconHolder | null; changes: LexiconChange[] };
+
+/**
+ * A lexicon a plugin ships, and what installing it does here: adds it,
+ * already owns it, shares an identical copy another source holds, or leaves
+ * a different copy to the source that holds it.
+ */
 export type ShippedLexicon = {
   id: string;
   type: string | null;
-  status: "adds" | "owned" | "held_elsewhere";
+  status: "adds" | "owned" | "shared" | "held_elsewhere";
   indexes: boolean;
   backfills: boolean;
-  /** Who holds a `held_elsewhere` lexicon, where the instance says. */
+  /** Who holds a `shared` or `held_elsewhere` lexicon, where the instance says. */
   heldBy: LexiconHolder | null;
+  /** For `shared`: how the plugin's copy relates to the one here. */
+  match: LexiconMatch | null;
+  /** For `held_elsewhere`: what the plugin's copy changes. */
+  changes: LexiconChange[];
 };
 
 /** What becomes of a lexicon a removed plugin installed: kept as the operator's own, or removed with its records. */
@@ -277,7 +289,7 @@ export function manifestUrlProblem(url: string): string | null {
 // Wire shapes and their mapping.
 
 type WireCap = { name: string; risk: string; description: string; collections?: string[]; hosts?: string[] };
-type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean; held_by?: unknown };
+type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean; held_by?: unknown; match?: unknown; changes?: unknown };
 type WireReport = { declared?: WireCap[]; required_by_imports?: WireCap[]; undeclared?: string[] };
 type WireRelease = {
   version: string;
@@ -338,7 +350,7 @@ export const toReport = (r: WireReport | undefined): CapabilityReport => ({
   undeclared: r?.undeclared ?? [],
 });
 
-const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills, heldBy: toHolder(l.held_by) });
+const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills, heldBy: toHolder(l.held_by), match: toMatch(l.match), changes: toChanges(l.changes) });
 
 export const toRelease = (r: WireRelease): PluginRelease => ({
   version: r.version,
@@ -354,16 +366,22 @@ export const toRelease = (r: WireRelease): PluginRelease => ({
 
 /** The code HappyView refuses a plugin built for a newer release with. */
 export const INCOMPATIBLE = "IncompatibleHappyView";
+export const LEXICON_CONFLICT = "LexiconConflict";
+export const NOT_INSTALLABLE_HERE = "NotInstallableHere";
 
 const HOLDER_KINDS: ReadonlySet<string> = new Set<LexiconHolder["kind"]>(["project", "manual", "network", "plugin"]);
 
-/** A lexicon's holder as the instance sends it, or null for any shape it doesn't. */
 export function toHolder(wire: unknown): LexiconHolder | null {
   if (!wire || typeof wire !== "object") return null;
   const { kind, id } = wire as { kind?: unknown; id?: unknown };
   if (typeof kind !== "string" || !HOLDER_KINDS.has(kind)) return null;
   return { kind: kind as LexiconHolder["kind"], ...(typeof id === "string" ? { id } : {}) };
 }
+
+export const toHeldLexicons = (wire: unknown): HeldLexicon[] =>
+  Array.isArray(wire)
+    ? wire.flatMap((l: { id?: unknown; held_by?: unknown; changes?: unknown } | null) => (l && typeof l.id === "string" ? [{ id: l.id, heldBy: toHolder(l.held_by), changes: toChanges(l.changes) }] : []))
+    : [];
 
 const UNKNOWN_HOST_FUNCTION = /unknown host function import '([^']+)'/;
 

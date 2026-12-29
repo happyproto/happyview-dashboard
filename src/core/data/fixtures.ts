@@ -1,6 +1,6 @@
 import type { AccessGrant, AccountSpaceRecord, Series, SeriesQuery, Space, SpaceRecord, SpaceRule } from "./types";
 import { AdminApiError, HANDOFF_SETTINGS, type AdminApi, type BackfillCollection, type BackfillFailures, type SpaceIdentityActions, type IdentityMode, type ListPage, type ListPageQuery, type PlanLimit } from "./api";
-import { installedLexicons, type CataloguePlugin, type InstalledPlugin, type PluginMetadata, type PluginPreview, type PluginRelease, type PluginSettings } from "./plugins";
+import { installedLexicons, LEXICON_CONFLICT, type CataloguePlugin, type InstalledPlugin, type PluginMetadata, type PluginPreview, type PluginRelease, type PluginSettings } from "./plugins";
 import { handlerSlots, scriptId, splitScriptId } from "./handlers";
 import { nsidAuthority, parseAtUri } from "./nsid";
 import type {
@@ -152,13 +152,33 @@ const modqManifest: PluginPreview = {
     requiredByImports: [],
     undeclared: [],
   },
-  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null }],
+  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [] }],
   sha256: "78".repeat(32),
   previewDigest: null,
 };
+/** A URL plugin that shares lexicons others here hold identical copies of. */
+const GROUPS_MANIFEST = "https://plugins.example.com/groups/manifest.json";
+const groupsManifest: PluginPreview = {
+  ...modqManifest,
+  id: "groups",
+  name: "Groups",
+  description: "Group declarations and membership.",
+  namespace: "groups",
+  allowedHosts: [],
+  capabilities: { declared: [{ name: "record_scripts:named", risk: "high", description: "Run its own script on records in the collections it names.", collections: ["org.atgrp.declaration"] }], requiredByImports: [], undeclared: [] },
+  lexicons: [
+    { id: "org.atgrp.declaration", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "network" }, match: "extended_by", changes: [] },
+    { id: "org.atgrp.member", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "plugin", id: "moderation-queue" }, match: "identical", changes: [] },
+    { id: "org.atgrp.invite", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [] },
+  ],
+};
+/** A URL plugin whose record scripts cover lexicons held here in a different copy. */
+const CONFLICT_MANIFEST = "https://plugins.example.com/groups-next/manifest.json";
+
 const manifests = new Map<string, PluginPreview>([
   [RELAY_MANIFEST, relayManifest],
   [MODQ_MANIFEST, modqManifest],
+  [GROUPS_MANIFEST, groupsManifest],
 ]);
 
 type FixtureLexicon = {
@@ -2208,8 +2228,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       lexicons: ["com.example.steam.game"],
       droppedLexicons: [],
       shippedLexicons: [
-        { id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null },
-        { id: "com.example.games.profile", type: "record", status: "held_elsewhere", indexes: true, backfills: true, heldBy: null },
+        { id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [] },
+        { id: "com.example.games.profile", type: "record", status: "held_elsewhere", indexes: true, backfills: true, heldBy: null, match: null, changes: [] },
       ],
       hooks: [],
     },
@@ -2243,7 +2263,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] },
       lexicons: ["com.example.search.doc"],
       droppedLexicons: ["com.example.search.legacyDoc"],
-      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null }],
+      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [] }],
       hooks: [],
     },
     {
@@ -2644,9 +2664,9 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           const now = new Date().toISOString();
           const id = `del-${Date.now()}`;
           jobs.unshift({ id, type: "happyview.delete-collection", status: "running", input: { collection: nsid }, progress: null, result: null, error: null, createdBy: OWNER.did, attempt: 1, createdAt: now, startedAt: now, completedAt: null });
-          return { jobId: id };
+          return { jobId: id, warnings: [] };
         }
-        return {};
+        return { warnings: [] };
       }),
 
     updateLexiconSettings: (nsid, patch: LexiconSettingsPatch) =>
@@ -3817,6 +3837,17 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       read(() => {
         if ("url" in origin) {
           if (!/^https?:\/\//.test(origin.url)) throw new AdminApiError("invalid", "Couldn't read that manifest.", { status: 400 });
+          if (origin.url === CONFLICT_MANIFEST) {
+            throw new AdminApiError("invalid", "Its record scripts cover lexicons this instance holds a different copy of.", {
+              status: 400,
+              code: LEXICON_CONFLICT,
+              conflicts: [
+                { id: "org.atgrp.declaration", heldBy: { kind: "network" }, changes: [{ path: "defs.main.record.properties.tags", kind: "added_property" }] },
+                { id: "org.atgrp.member", heldBy: { kind: "plugin", id: "moderation-queue" }, changes: [{ path: "defs.main.record.properties.role", kind: "type_changed", from: "string", to: "integer" }] },
+                { id: "org.atgrp.invite", heldBy: { kind: "manual" }, changes: [{ path: "defs.main", kind: "key_changed" }] },
+              ],
+            });
+          }
           const known = manifests.get(origin.url);
           if (known) return structuredClone(known);
           return { id: "custom-plugin", name: "Custom plugin", version: "0.1.0", description: "Installed from a manifest URL.", type: "library", namespace: "custom", languageId: null, extensions: [], requiredSecrets: [], dependencies: [], allowedHosts: [], capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] }, lexicons: [], sha256: "ab".repeat(32), previewDigest: null };
@@ -3951,7 +3982,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           });
         }
         for (const r of removed) installed.splice(installed.findIndex((p) => p.id === r), 1);
-        return { removed };
+        return { removed, warnings: [] };
       }),
 
     getPluginSecrets: (id) =>

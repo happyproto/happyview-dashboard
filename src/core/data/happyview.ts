@@ -2,7 +2,7 @@ import { AdminApiError, kindForStatus, lexiconQueryString, listQueryString, SPAC
 import { safeUrl } from "../safeUrl";
 import { handlerSlots, scriptId, splitScriptId } from "./handlers";
 import { nsidAuthority } from "./nsid";
-import { acceptanceBody, disposalQuery, needsNewerHappyView, originBody, previewedBody, toCatalogue, toInstalled, toPreview, toSettings, type WireCatalogue, type WirePlugin, type WirePreview, type WireSetting } from "./plugins";
+import { acceptanceBody, disposalQuery, LEXICON_CONFLICT, needsNewerHappyView, originBody, previewedBody, toCatalogue, toInstalled, toHeldLexicons, toPreview, toSettings, type WireCatalogue, type WirePlugin, type WirePreview, type WireSetting } from "./plugins";
 import type {
   AccessGrant,
   GrantScope,
@@ -759,6 +759,7 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
         message?: string;
         correlationId?: unknown;
         issues?: ValidationIssue[];
+        lexicons?: unknown;
         removed_globals?: unknown;
         limit?: unknown;
         max?: unknown;
@@ -804,6 +805,7 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
         // With a message beside it, `error` is a code.
         code: wire.message ? wire.error : undefined,
         removedGlobals: Array.isArray(wire.removed_globals) ? wire.removed_globals.filter((g): g is string => typeof g === "string") : undefined,
+        conflicts: wire.error === LEXICON_CONFLICT ? toHeldLexicons(wire.lexicons) : undefined,
       });
     }
     return payload as T;
@@ -828,6 +830,7 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
   }
 
   const enc = encodeURIComponent;
+  const strings = (wire: unknown): string[] => (Array.isArray(wire) ? wire.filter((w): w is string => typeof w === "string") : []);
 
   /** Record counts by collection, or undefined when they can't be had in time. */
   async function counts(): Promise<Map<string, number> | undefined> {
@@ -1380,18 +1383,18 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
     async deleteLexicon(nsid, source, options = {}) {
       // A network lexicon is followed, not stored: stopping is its own route.
       if (source === "network") {
-        const answer = await request<{ job_id?: string } | undefined>(
+        const answer = await request<{ job_id?: string; warnings?: unknown } | undefined>(
           "DELETE",
           `/admin/network-lexicons/${enc(nsid)}${options.deleteRecords ? "?delete_records=true" : ""}`,
         );
-        return { jobId: answer?.job_id };
+        return { jobId: answer?.job_id, warnings: strings(answer?.warnings) };
       }
       // Deleting its records too is a job (202 {job_id}); without them, a 204.
-      const answer = await request<{ job_id?: string } | undefined>(
+      const answer = await request<{ job_id?: string; warnings?: unknown } | undefined>(
         "DELETE",
         `/admin/lexicons/${enc(nsid)}${options.deleteRecords ? "?delete_records=true" : ""}`,
       );
-      return { jobId: answer?.job_id };
+      return { jobId: answer?.job_id, warnings: strings(answer?.warnings) };
     },
 
     async resolveNetworkLexicon(nsid, signal) {
@@ -2073,9 +2076,9 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
         if (cause instanceof AdminApiError) throw cause;
         throw new AdminApiError("network", "The instance didn't answer.");
       }
-      if (response.status === 204) return { removed: [id] };
-      const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string; dependents?: string[]; lexicons?: string[]; removed?: string[] };
-      if (response.ok) return { removed: body.removed ?? [id] };
+      if (response.status === 204) return { removed: [id], warnings: [] };
+      const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string; dependents?: string[]; lexicons?: string[]; removed?: string[]; warnings?: unknown };
+      if (response.ok) return { removed: body.removed ?? [id], warnings: strings(body.warnings) };
       if (response.status === 409 && body.dependents) {
         throw new AdminApiError("invalid", `Other plugins depend on it: ${body.dependents.join(", ")}.`, {
           status: 409,

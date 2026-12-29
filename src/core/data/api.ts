@@ -1,4 +1,4 @@
-import type { Acceptance, CataloguePlugin, InstalledPlugin, LexiconDisposal, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
+import type { Acceptance, CataloguePlugin, HeldLexicon, InstalledPlugin, LexiconDisposal, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
 import type {
   PermissionTemplate,
   CodemodResult,
@@ -128,7 +128,8 @@ export interface AdminApi {
    * Remove a lexicon. A network one stops syncing and indexing; its records
    * stay unless `deleteRecords`, which starts a delete-collection job.
    */
-  deleteLexicon(nsid: string, source: LexiconSource, options?: { deleteRecords?: boolean }): Promise<{ jobId?: string }>;
+  /** `warnings` names what took over a lexicon another plugin shares, rather than it going. */
+  deleteLexicon(nsid: string, source: LexiconSource, options?: { deleteRecords?: boolean }): Promise<{ jobId?: string; warnings: string[] }>;
   updateLexiconSettings(nsid: string, patch: LexiconSettingsPatch): Promise<void>;
   /**
    * Look a lexicon up on the network (its authority's repo) without adding
@@ -306,7 +307,7 @@ export interface AdminApi {
    * `force`, which removes those too, and until `lexicons` says what becomes of
    * every lexicon they installed (code `LexiconsUndecided`, one issue each).
    */
-  removePlugin(id: string, options?: { force?: boolean; lexicons?: Record<string, LexiconDisposal> }): Promise<{ removed: string[] }>;
+  removePlugin(id: string, options?: { force?: boolean; lexicons?: Record<string, LexiconDisposal> }): Promise<{ removed: string[]; warnings: string[] }>;
   /** Keep or remove lexicons a plugin installed and no longer ships. Any left out stay waiting. */
   releaseDroppedLexicons(id: string, lexicons: Record<string, LexiconDisposal>): Promise<void>;
   /** The settings its manifest declares and what the operator set. A release without them answers none. */
@@ -669,11 +670,13 @@ export class AdminApiError extends Error {
   readonly planLimit?: PlanLimit;
   /** The removed v2 globals a refused script still reads, which the Migrate dialog can rewrite. */
   readonly removedGlobals?: string[];
+  /** The lexicons a `LexiconConflict` refusal names, with what holds each. */
+  readonly conflicts?: HeldLexicon[];
 
   constructor(
     kind: AdminErrorKind,
     message: string,
-    options: { issues?: ValidationIssue[]; status?: number; title?: string; code?: string; planLimit?: PlanLimit; removedGlobals?: string[] } = {},
+    options: { issues?: ValidationIssue[]; status?: number; title?: string; code?: string; planLimit?: PlanLimit; removedGlobals?: string[]; conflicts?: HeldLexicon[] } = {},
   ) {
     super(message);
     this.name = "AdminApiError";
@@ -684,6 +687,7 @@ export class AdminApiError extends Error {
     this.code = options.code;
     this.planLimit = options.planLimit;
     this.removedGlobals = options.removedGlobals;
+    this.conflicts = options.conflicts;
   }
 }
 

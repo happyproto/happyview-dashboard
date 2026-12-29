@@ -13,7 +13,7 @@ const report = (...declared: { name: string; risk: string; collections?: string[
   requiredByImports: [],
   undeclared: [],
 });
-const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: LexiconHolder | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy });
+const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: LexiconHolder | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy, match: null, changes: [] });
 
 describe("facts", () => {
   test("an older HappyView without the registry's fields shows what it has, and no stray zeros", () => {
@@ -90,6 +90,11 @@ describe("scripts", () => {
     expect(rows[1]).toContain("app.bsky.feed.post");
   });
 
+  test("a collection whose lexicon another source holds needs :named, even when shared", () => {
+    const panel = h("div", null, scriptsPanel({ report: report(), recordScripts: ["a.shared", "a.held"], lexicons: [lexicon("a.shared", "shared", { kind: "manual" }), lexicon("a.held", "held_elsewhere", { kind: "network" })] }));
+    expect([...panel.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual([expect.stringContaining("record_scripts:named"), expect.stringContaining("record_scripts:named")]);
+  });
+
   test("record_scripts:any covers every collection", () => {
     expect(text(scriptsPanel({ report: report({ name: "record_scripts:any", risk: "critical" }), recordScripts: [], lexicons: [] }))).toContain("every record");
   });
@@ -123,6 +128,47 @@ describe("metadata", () => {
     expect(metadataOf(undefined, { languageId: "lua", extensions: ["lua"] })).toMatchObject({ languageId: "lua", extensions: ["lua"], license: null });
     const fromCatalogue = metadataOf({ license: "MIT", authors: [], keywords: [], namespace: null, languageId: "luau", extensions: ["luau"] }, { languageId: "lua", extensions: ["lua"] });
     expect(fromCatalogue).toMatchObject({ languageId: "luau", extensions: ["luau"], license: "MIT" });
+  });
+});
+
+describe("lexicons another source holds", () => {
+  const standing = (status: ShippedLexicon["status"], heldBy: LexiconHolder | null) => text(lexiconsPanel({ lexicons: [lexicon("a.b.c", status, heldBy)], installed: false, recordScripts: [] }));
+
+  test("a shared lexicon names what it's shared with", () => {
+    expect(standing("shared", { kind: "plugin", id: "groups" })).toContain("shared with groups");
+    expect(standing("shared", { kind: "manual" })).toContain("shared, added by hand");
+    expect(standing("shared", { kind: "network" })).toContain("shared, from the network");
+    expect(standing("shared", { kind: "project" })).toContain("shared, from the project");
+    expect(standing("shared", null)).toContain("shared with another source");
+    expect(standing("shared", null)).toContain("Lexicons another source holds stay where they are.");
+  });
+
+  test("a shared lexicon says how the two copies match", () => {
+    const matched = (match: ShippedLexicon["match"]) => text(lexiconsPanel({ lexicons: [{ ...lexicon("a.b.c", "shared", { kind: "network" }), match }], installed: false, recordScripts: [] }));
+    expect(matched("identical")).toContain("shared, from the network");
+    expect(matched("identical")).not.toContain("shared, from the network,");
+    expect(matched("equivalent")).toContain("shared, from the network, worded differently");
+    expect(matched("extends")).toContain("shared, from the network, this instance's copy is older");
+    expect(matched("extended_by")).toContain("shared, from the network, this instance's copy is newer");
+  });
+
+  test("a held lexicon lists how the plugin's copy differs", () => {
+    const held = { ...lexicon("a.b.c", "held_elsewhere", { kind: "manual" }), changes: [{ path: "defs.main.record.properties.a", kind: "type_changed" as const, from: "string", to: "integer" }] };
+    expect(text(lexiconsPanel({ lexicons: [held], installed: false, recordScripts: [] }))).toContain("defs.main.record.properties.a: changes its type from string to integer");
+  });
+
+  test("a held one names its holder the same way", () => {
+    expect(standing("held_elsewhere", { kind: "network" })).toContain("held, from the network");
+  });
+
+  test("the wire's holder is read as the instance sends it, and anything else as unknown", () => {
+    const wire = { id: "x", name: "X", version: "1", plugin_type: "library", lexicons: [
+      { id: "a", lexicon_type: "record", status: "shared", indexes: true, backfills: false, held_by: { kind: "plugin", id: "groups" } },
+      { id: "b", lexicon_type: "record", status: "held_elsewhere", indexes: false, backfills: false, held_by: "games" },
+      { id: "c", lexicon_type: "record", status: "held_elsewhere", indexes: false, backfills: false, held_by: { kind: "elsewhere" } },
+      { id: "d", lexicon_type: "record", status: "adds", indexes: true, backfills: false },
+    ] };
+    expect(toPreview(wire as unknown as Parameters<typeof toPreview>[0]).lexicons.map((l) => l.heldBy)).toEqual([{ kind: "plugin", id: "groups" }, null, null, null]);
   });
 });
 

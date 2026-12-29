@@ -329,8 +329,8 @@ describe("the HappyView adapter", () => {
       "DELETE /admin/lexicons/com.example.post?delete_records=true": { status: 202, body: { job_id: "j1", collection: "com.example.post" } },
       "DELETE /admin/lexicons/com.example.post": { status: 204 },
     });
-    expect(await api.deleteLexicon("com.example.post", "manual", { deleteRecords: true })).toEqual({ jobId: "j1" });
-    expect(await api.deleteLexicon("com.example.post", "manual")).toEqual({ jobId: undefined });
+    expect(await api.deleteLexicon("com.example.post", "manual", { deleteRecords: true })).toEqual({ jobId: "j1", warnings: [] });
+    expect(await api.deleteLexicon("com.example.post", "manual")).toEqual({ jobId: undefined, warnings: [] });
     expect(calls.map((c) => c.url)).toEqual(["/admin/lexicons/com.example.post?delete_records=true", "/admin/lexicons/com.example.post"]);
   });
 
@@ -657,6 +657,18 @@ describe("plugin settings and dropped lexicons", () => {
     const { api, calls } = fakeInstance({ "DELETE /admin/plugins/p": { status: 204 } });
     await api.removePlugin("p", { force: true, lexicons: { "a.b.c": "keep" } });
     expect(calls.map((c) => c.url)).toEqual(["/admin/plugins/p?keep_lexicons=a.b.c&force=true"]);
+  });
+
+  test("a lexicon handed to a plugin sharing it comes back as a warning", async () => {
+    const handed = "the plugin 'groups' ships the same 'a.b.c', so it stays, now that plugin's";
+    const { api } = fakeInstance({
+      "DELETE /admin/plugins/p": { body: { removed: ["p"], warnings: [handed, 7] } },
+      "DELETE /admin/lexicons/a.b.c": { body: { warnings: [handed] } },
+      "DELETE /admin/network-lexicons/a.b.c": { body: { warnings: [handed] } },
+    });
+    expect(await api.removePlugin("p", { lexicons: { "a.b.c": "remove" } })).toEqual({ removed: ["p"], warnings: [handed] });
+    expect(await api.deleteLexicon("a.b.c", "manual")).toEqual({ jobId: undefined, warnings: [handed] });
+    expect(await api.deleteLexicon("a.b.c", "network")).toEqual({ jobId: undefined, warnings: [handed] });
   });
 });
 
