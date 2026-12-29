@@ -3,6 +3,7 @@ import { actorFor } from "../../data/actors";
 import { capabilitiesByRisk, capabilityHosts, releasesByChannel, type Capability, type CapabilityReport, type CataloguePlugin, type HostChange, type LexiconDisposal, type ShippedLexicon } from "../../data/plugins";
 import { badge, timestamp } from "../../dom/bits";
 import { button, fact, h, type Child } from "../../dom/h";
+import { prose } from "../../dom/markdown";
 import { RISK_TONES } from "./rules";
 
 export const notice = (text: Child, danger = false) => h("p", { class: danger ? "hv-notice hv-notice--danger" : "hv-notice", role: "note" }, text);
@@ -94,6 +95,9 @@ export function releases(
             if (r.version === installed) notes.push("installed");
             if (r.version === group.current) notes.push(`the ${group.channel} channel's version`);
             if (r.state !== "active") notes.push(r.state);
+            if (r.suspect) notes.push("changed after publishing");
+            if (r.availability === "deletedAtSource") notes.push("deleted at its source");
+            else if (r.availability === "pending") notes.push("not mirrored yet");
             if (r.incompatible) notes.push(r.incompatible);
             else if (!r.installable) notes.push("can't be installed");
             return h(
@@ -113,8 +117,7 @@ export function releases(
                     notes.length > 0 && fact("status", notes.join(", ")),
                     r.reason && fact("why", r.reason),
                   ),
-                  // Markdown from a publisher, shown as text: nothing in it runs or links.
-                  r.notes && h("p", { class: "hv-notes" }, r.notes),
+                  r.notes && h("details", { class: "hv-disclosure" }, h("summary", null, "Changelog"), prose(r.notes, level + 1)),
                   onInstall &&
                     r.installable &&
                     r.version !== installed &&
@@ -145,16 +148,15 @@ export const thirdPartyWarning = (url = false) =>
  * the browser.
  */
 export function publisherIdentity(api: AdminApi, did: string, official: boolean, signal: AbortSignal): HTMLElement {
-  const handle = h("span", { class: "hv-muted" }, "checking…");
-  void actorFor(api, did).then(
-    (actor) => {
-      if (signal.aborted) return;
-      if (actor.handle) handle.replaceWith(h("span", null, `@${actor.handle}`));
-      else handle.textContent = "no verified handle";
-    },
-    () => !signal.aborted && (handle.textContent = "no verified handle"),
-  );
-  return h("span", { class: "hv-inline" }, handle, h("span", { class: "hv-mono hv-break" }, did), official ? badge("official", "accent") : badge("third party", "danger"));
+  const name = h("span", { class: "hv-mono hv-break" }, did);
+  const under = h("span", { class: "hv-mono hv-break hv-sub hv-plugin-under", hidden: true }, did);
+  void actorFor(api, did).then((actor) => {
+    if (signal.aborted || !actor.handle) return;
+    name.className = "";
+    name.textContent = actor.handle;
+    under.hidden = false;
+  });
+  return h("span", null, h("span", { class: "hv-inline" }, name, official ? badge("official", "accent") : badge("third party", "danger")), under);
 }
 
 /** What each lexicon starts as: kept where the viewer may keep one, else removed where they may remove one, else unchosen. */

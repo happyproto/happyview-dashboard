@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { channelOfVersion, releasesByChannel, type PluginRelease } from "./plugins";
 
-const release = (version: string, day: number): PluginRelease => ({ version, publishedAt: new Date(Date.UTC(2026, 10, day)).toISOString(), notes: null, state: "active", reason: null, installable: true, incompatible: null });
+const release = (version: string, day: number): PluginRelease => ({ version, publishedAt: new Date(Date.UTC(2026, 10, day)).toISOString(), notes: null, state: "active", reason: null, installable: true, incompatible: null, suspect: false, availability: "available" });
 
 describe("a plugin's versions by channel", () => {
   test("a release's channel is its pre-release tag, or latest", () => {

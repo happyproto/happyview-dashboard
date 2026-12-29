@@ -1,13 +1,15 @@
 import { openDialog } from "@happyview/design-system/behaviors";
 import type { CataloguePlugin, PluginPreview } from "../../data/plugins";
 import { badge } from "../../dom/bits";
-import { button, emptyState, fact, h, loading, redraw, skeleton } from "../../dom/h";
+import { button, emptyState, h, loading, redraw, skeleton } from "../../dom/h";
 import { failed, resource, viewState, type Resource } from "../../dom/resource";
 import { corePaths, resolveCoreRoute } from "../../routes";
 import { onInstance, relativePath } from "../../shell/instanceFrame";
 import { installPreview, pluginHeader } from "./installPreview";
-import { capabilityList, publisherIdentity, releases, thirdPartyWarning } from "./parts";
-import { defaultChannel, requestedVersion } from "./rules";
+import { description, installation, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
+import { publisherIdentity, releases, thirdPartyWarning } from "./parts";
+import { pluginUsage } from "./usage";
+import { defaultChannel, MANIFEST_TABS, recordScriptCollections, requestedVersion } from "./rules";
 
 /**
  * Installing a plugin: a registry project the catalogue lists (on a
@@ -51,7 +53,7 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
   const panels = (tab: string) => $<HTMLElement>(`[data-panel=${tab}]`);
   const catalogue = resource(() => api.listPluginCatalogue(), draw, signal, { basePath, key: "plugin-catalogue" });
   const plugins = resource(() => api.listPlugins(), draw, signal, { basePath, key: "plugins" });
-  let permissions: Resource<PluginPreview> | null = null;
+  let manifest: Resource<PluginPreview> | null = null;
   let installing: AbortController | null = null;
   signal.addEventListener("abort", () => installing?.abort(), { once: true });
 
@@ -74,20 +76,40 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
   };
   sheet.addEventListener("close", () => installing?.abort(), { signal });
 
+  // The manifest is read only once something needs it: a tab that shows it, or a library's script module.
   root.addEventListener(
     "hv-tab-change",
     (event) => {
-      if (event.detail.tab.id === "registry-tab-permissions") drawPermissions();
+      if (MANIFEST_TABS.some((tab) => event.detail.tab.id === `registry-tab-${tab}`)) drawManifest();
     },
     { signal },
   );
 
-  function drawPermissions(): void {
+  function drawManifest(): void {
     const found = project();
     if (!found) return;
-    permissions ??= resource(() => api.previewPlugin({ registry: { did, name, channel: defaultChannel(found) } }), drawPermissions, signal);
-    const read = permissions.get();
-    redraw(panels("permissions"), read.status === "loading" ? skeleton("Reading the plugin…", 3) : read.status === "error" ? failed("this plugin's permissions", read, permissions.reload) : capabilityList(read.data.capabilities));
+    manifest ??= resource(() => api.previewPlugin({ registry: { did, name, channel: defaultChannel(found) } }), drawManifest, signal);
+    const read = manifest.get();
+    if (read.status !== "ready") {
+      for (const tab of MANIFEST_TABS) redraw(panels(tab), read.status === "loading" ? skeleton("Reading the plugin…", 3) : failed("this plugin's manifest", read, manifest.reload));
+      return;
+    }
+    const p = read.data;
+    const recordScripts = recordScriptCollections(p.capabilities);
+    redraw(
+      panels("permissions"),
+      permissionsPanel({ report: p.capabilities, allowedHosts: p.allowedHosts, secrets: p.requiredSecrets, dependencies: p.dependencies, security: found.sections.security, version: p.registry?.version ?? p.version }),
+    );
+    redraw(panels("lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts, href: (nsid) => `${basePath}${corePaths.lexicon(nsid)}` }));
+    redraw(panels("scripts"), scriptsPanel({ report: p.capabilities, recordScripts, lexicons: p.lexicons }));
+    drawUsage(found, p.namespace);
+  }
+
+  function drawUsage(found: CataloguePlugin, namespace: string | null): void {
+    const usage = $<HTMLElement>("[data-part=registry] [data-slot=usage]");
+    const module = found.metadata.namespace ?? namespace;
+    usage.hidden = !(found.type === "library" && module);
+    if (!usage.hidden) pluginUsage(usage, module!, copy, signal);
   }
 
   function draw(): void {
@@ -127,8 +149,7 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
       $("[data-slot=header]"),
       pluginHeader({
         title: found.name,
-        subtitle: found.id,
-        copy,
+        lede: found.description,
         meta: installed && badge(`installed ${installed.version}`, "success"),
         actions: installed
           ? h("a", { class: "hv-button hv-button--primary", href: `${basePath}${corePaths.plugin(installed.id)}` }, h("span", { class: "hv-button-body" }, "Open"))
@@ -141,44 +162,21 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
         "unknown" in asked &&
         h("p", { class: "hv-notice", role: "note" }, "The registry doesn't list ", h("span", { class: "hv-mono" }, asked.unknown), ` as an installable version of ${found.name}. Install offers the ${defaultChannel(found)} version.`),
     ]);
-    const channels = Object.entries(found.channels);
-    const about = (key: string, title: string, text: string | null | undefined) =>
-      text && h("section", { class: "hv-section", "aria-labelledby": `plugin-${key}` }, h("h2", { id: `plugin-${key}`, class: "hv-section-title" }, title), h("p", { class: "hv-prose" }, text));
     redraw(
-      panels("overview"),
-      h(
-        "div",
-        { class: "hv-stack" },
-        h(
-          "dl",
-          { class: "hv-facts" },
-          fact("Publisher", publisherIdentity(api, did, found.official, signal), true),
-          fact("Latest version", found.latestVersion ?? "none"),
-          fact("Type", found.type),
-          fact(
-            "Channels",
-            channels.length > 0
-              ? h(
-                  "span",
-                  { class: "hv-stack-tight" },
-                  channels.map(([key, c]) => h("span", null, `${key}: `, h("span", { class: "hv-mono" }, c.version), !c.installable && h("span", { class: "hv-sub" }, " (can't be installed)"))),
-                )
-              : h("span", { class: "hv-muted" }, "none"),
-            true,
-          ),
-        ),
-        about("about", "about", found.sections.description ?? found.description),
-        about("installation", "installation", found.sections.installation),
-        about("security", "security", found.sections.security),
-      ),
+      $("[data-part=registry] [data-slot=facts]"),
+      pluginFacts({ name: found.id, copy, type: found.type, metadata: found.metadata, channels: found.channels, publisher: publisherIdentity(api, did, found.official, signal) }),
     );
+    redraw(panels("overview"), description(found.sections));
+    redraw($("[data-part=registry] [data-slot=installation]"), installation(found.sections));
+    drawUsage(found, null);
+    if (found.type === "library" && !found.metadata.namespace) drawManifest();
     redraw(
       panels("versions"),
       found.releases.length > 0
         ? releases(found, { installed: installed?.version, onInstall: installed || listLoading ? undefined : (version) => install(found, version, document.activeElement) })
         : emptyState("No releases listed"),
     );
-    if (permissions) drawPermissions();
+    if (manifest) drawManifest();
   }
   draw();
 });

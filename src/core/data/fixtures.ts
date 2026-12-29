@@ -1,6 +1,6 @@
 import type { AccessGrant, AccountSpaceRecord, Series, SeriesQuery, Space, SpaceRecord, SpaceRule } from "./types";
 import { AdminApiError, HANDOFF_SETTINGS, type AdminApi, type BackfillCollection, type BackfillFailures, type SpaceIdentityActions, type IdentityMode, type ListPage, type ListPageQuery, type PlanLimit } from "./api";
-import { installedLexicons, type CataloguePlugin, type InstalledPlugin, type PluginPreview, type PluginSettings } from "./plugins";
+import { installedLexicons, type CataloguePlugin, type InstalledPlugin, type PluginMetadata, type PluginPreview, type PluginRelease, type PluginSettings } from "./plugins";
 import { handlerSlots, scriptId, splitScriptId } from "./handlers";
 import { nsidAuthority, parseAtUri } from "./nsid";
 import type {
@@ -108,6 +108,8 @@ const relayManifest: PluginPreview = {
   description: "Forward record events to a webhook.",
   type: "library",
   namespace: "relay",
+  languageId: null,
+  extensions: [],
   requiredSecrets: [],
   dependencies: [],
   allowedHosts: ["hooks.example.com", "*.hooks.example.net"],
@@ -136,6 +138,8 @@ const modqManifest: PluginPreview = {
   description: "Hold new posts for review.",
   type: "library",
   namespace: "modq",
+  languageId: null,
+  extensions: [],
   requiredSecrets: [],
   dependencies: [],
   allowedHosts: ["mod.example.com"],
@@ -148,7 +152,7 @@ const modqManifest: PluginPreview = {
     requiredByImports: [],
     undeclared: [],
   },
-  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false }],
+  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null }],
   sha256: "78".repeat(32),
   previewDigest: null,
 };
@@ -2004,7 +2008,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
     ).map(([key, value, source]) => [key, { key, value, source }]),
   );
   let vacuumRequestedAt: string | null = null;
-  const release = (version: string, daysAgo: number, notes: string | null, state = "active", installable = true) => ({
+  const release = (version: string, daysAgo: number, notes: string | null, state = "active", installable = true, extra: Partial<PluginRelease> = {}): PluginRelease => ({
     version,
     publishedAt: new Date(NOW - daysAgo * DAY).toISOString(),
     notes,
@@ -2012,6 +2016,9 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
     reason: null,
     installable,
     incompatible: null,
+    suspect: false,
+    availability: "available",
+    ...extra,
   });
   const operatorHosts = new Map<string, string[]>([["steam", ["api.steampowered.com"]]]);
   const pluginSettings = new Map<string, PluginSettings>([
@@ -2029,6 +2036,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       },
     ],
   ]);
+  const NO_METADATA: PluginMetadata = { license: null, authors: [], keywords: [], namespace: null, languageId: null, extensions: [] };
   const catalogue: CataloguePlugin[] = [
     {
       id: "happyview-lua",
@@ -2040,8 +2048,20 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       channels: { latest: { version: "1.0.0-alpha.10", state: "active", installable: true }, beta: { version: "1.0.0-beta.1", state: "active", installable: true } },
       lifecycleState: "active",
       official: true,
-      releases: [release("1.0.0-beta.1", 2, "First beta: faster table access."), release("1.0.0-alpha.10", 6, "Fixes string.format with %q."), release("1.0.0-alpha.9", 20, null)],
-      sections: { description: "The Lua interpreter for HappyView scripts." },
+      iconUrl: null,
+      bannerUrl: null,
+      releases: [
+        release("1.0.0-beta.1", 2, "## First beta\n\n- Faster table access.\n- `string.format` handles `%q`."),
+        release("1.0.0-alpha.10", 6, "Fixes `string.format` with `%q`."),
+        release("1.0.0-alpha.9", 20, null, "active", false, { suspect: true }),
+      ],
+      sections: {
+        description:
+          "The Lua interpreter for HappyView scripts. A script defines one `handle(input, ctx)` function, and everything it reaches comes in through `require`:\n\n```lua\nlocal db = require(\"happyview.db\")\n\nfunction handle(input, ctx)\n  return db.records(\"app.example.post\"):limit(10):run()\nend\n```\n\n## Sandbox\n\n- No `io`, `package`, or `debug`.\n- Scripts get an instruction budget and a memory ceiling.",
+        installation: "Install it before saving any Lua script. Library plugins such as `happyview-db` are separate installs.",
+        security: "Report vulnerabilities through the [advisory form](https://example.com/advisories). It runs sandboxed in WASM with no filesystem access.",
+      },
+      metadata: { license: "MIT", authors: [{ name: "HappyView", url: "https://example.com" }], keywords: ["lua", "interpreter"], namespace: null, languageId: "lua", extensions: ["lua"] },
     },
     {
       id: "steam",
@@ -2053,8 +2073,11 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       channels: { latest: { version: "1.2.0", state: "active", installable: true } },
       lifecycleState: "active",
       official: false,
-      releases: [release("1.2.0", 15, "Adds avatar sync.")],
+      iconUrl: null,
+      bannerUrl: null,
+      releases: [release("1.2.0", 15, "Adds avatar sync."), release("1.1.0", 60, null, "active", false, { availability: "deletedAtSource" })],
       sections: {},
+      metadata: NO_METADATA,
     },
     {
       id: "meilisearch",
@@ -2066,8 +2089,11 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       channels: { latest: { version: "0.3.1", state: "deprecated", installable: true } },
       lifecycleState: "active",
       official: true,
+      iconUrl: null,
+      bannerUrl: null,
       releases: [release("0.3.1", 40, null, "deprecated")],
-      sections: {},
+      sections: { description: "Index records into Meilisearch from scripts.\n\n## Usage\n\n```lua\nlocal meili = require(\"meilisearch\")\nmeili.index(\"posts\", record)\n```" },
+      metadata: { ...NO_METADATA, namespace: "meilisearch" },
     },
   ];
   const installed: InstalledPlugin[] = [
@@ -2078,6 +2104,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       description: "Forward record events to a webhook.",
       type: "library",
       namespace: "relay",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: RELAY_MANIFEST,
       iconUrl: null,
@@ -2113,6 +2141,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       type: "interpreter",
       // HappyView sends a namespace only for a library.
       namespace: null,
+      languageId: "lua",
+      extensions: ["lua"],
       source: "url",
       url: null,
       iconUrl: null,
@@ -2144,6 +2174,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       description: "Sign in with Steam.",
       type: "auth",
       namespace: "steam",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: null,
       iconUrl: null,
@@ -2151,7 +2183,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       sha256: null,
       loaded: true,
       beyondConsent: [],
-      recordScripts: [],
+      recordScripts: ["com.example.steam.game", "app.bsky.actor.profile"],
       requiredSecrets: [{ key: "STEAM_API_KEY", name: "Steam API key", description: "From your Steam developer account." }],
       secretsConfigured: false,
       loadedAt: new Date(NOW - 10 * DAY).toISOString(),
@@ -2167,13 +2199,18 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
         declared: [
           { name: "network:request:defined", risk: "medium", description: "Make HTTP requests to the hosts you allow." },
           { name: "secrets:read", risk: "high", description: "Read its own secrets." },
+          { name: "record_scripts:shipped", risk: "medium", description: "Run its own script on records in the collections whose lexicons it installs, before yours.", collections: ["com.example.steam.game"] },
+          { name: "record_scripts:named", risk: "high", description: "Run its own script on records in the collections it names, before yours.", collections: ["app.bsky.actor.profile"] },
         ],
         requiredByImports: [],
         undeclared: [],
       },
       lexicons: ["com.example.steam.game"],
       droppedLexicons: [],
-      shippedLexicons: [{ id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false }],
+      shippedLexicons: [
+        { id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null },
+        { id: "com.example.games.profile", type: "record", status: "held_elsewhere", indexes: true, backfills: true, heldBy: null },
+      ],
       hooks: [],
     },
     {
@@ -2185,6 +2222,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       bannerUrl: null,
       type: "library",
       namespace: "search",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: SEARCH_MANIFEST,
       sha256: "34".repeat(32),
@@ -2204,7 +2243,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] },
       lexicons: ["com.example.search.doc"],
       droppedLexicons: ["com.example.search.legacyDoc"],
-      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false }],
+      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null }],
       hooks: [],
     },
     {
@@ -2216,6 +2255,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       bannerUrl: null,
       type: "library",
       namespace: "modq",
+      languageId: null,
+      extensions: [],
       source: "url",
       url: MODQ_MANIFEST,
       sha256: "56".repeat(32),
@@ -3582,7 +3623,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
         // A DID the fixtures know resolves to its handle, as the instance's own lookup would.
         if (value.startsWith("did:")) {
           const user = team.find((u) => u.did === value);
-          const handle = value === OWNER.did ? OWNER.handle : (user?.handle ?? null);
+          const handle = value === OWNER.did ? OWNER.handle : value === OFFICIAL_PUBLISHER ? "happyproto.at" : (user?.handle ?? null);
           const displayName = options?.profile ? FIXTURE_DISPLAY_NAMES[value] : undefined;
           return { did: value, handle, ...(displayName ? { displayName } : {}) };
         }
@@ -3770,7 +3811,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           if (!/^https?:\/\//.test(origin.url)) throw new AdminApiError("invalid", "Couldn't read that manifest.", { status: 400 });
           const known = manifests.get(origin.url);
           if (known) return structuredClone(known);
-          return { id: "custom-plugin", name: "Custom plugin", version: "0.1.0", description: "Installed from a manifest URL.", type: "library", namespace: "custom", requiredSecrets: [], dependencies: [], allowedHosts: [], capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] }, lexicons: [], sha256: "ab".repeat(32), previewDigest: null };
+          return { id: "custom-plugin", name: "Custom plugin", version: "0.1.0", description: "Installed from a manifest URL.", type: "library", namespace: "custom", languageId: null, extensions: [], requiredSecrets: [], dependencies: [], allowedHosts: [], capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] }, lexicons: [], sha256: "ab".repeat(32), previewDigest: null };
         }
         const project = catalogue.find((c) => c.publisherDid === origin.registry.did && c.id === origin.registry.name);
         if (!project) throw new AdminApiError("not-found", "The registry doesn't list that plugin.", { status: 404 });
@@ -3783,6 +3824,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           description: project.description,
           type: project.type,
           namespace: project.id,
+          languageId: null,
+          extensions: [],
           requiredSecrets: project.id === "steam" ? [{ key: "STEAM_API_KEY", name: "Steam API key", description: "From your Steam developer account." }] : [],
           dependencies: [],
           allowedHosts: [],
@@ -3808,6 +3851,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           description: project?.description ?? null,
           type: project?.type ?? "library",
           namespace: id,
+          languageId: null,
+          extensions: [],
           source: "url",
           url: "url" in origin ? origin.url : null,
           iconUrl: null,

@@ -1,11 +1,9 @@
 import { icon, openDialog, selectTab } from "@happyview/design-system/behaviors";
 import { AdminApiError, type AdminApi } from "../../data/api";
 import { reloadInstalled, reloadPreviewed, type ReloadOutcome } from "../../data/pluginReload";
-import { acceptance, hostChange, installedLexicons, newCapabilities, newLexicons, type CataloguePlugin, type InstalledPlugin, type LexiconDisposal } from "../../data/plugins";
+import { acceptance, hostChange, installedLexicons, metadataOf, newCapabilities, newLexicons, type CataloguePlugin, type InstalledPlugin, type LexiconDisposal } from "../../data/plugins";
 import { timestamp } from "../../dom/bits";
-import { codeView } from "../../dom/code";
 import { confirming } from "../../dom/confirm";
-import { copyButton } from "../../dom/copy";
 import { button, fact, h, redraw, skeleton, type Child } from "../../dom/h";
 import { host } from "../../dom/host";
 import { actionMenu, choiceMenu } from "../../dom/menu";
@@ -17,8 +15,10 @@ import { toast } from "../../ui/toasts";
 import { forgetExecutors } from "../jobs/backfill";
 import { focusToolbar } from "../toolbar";
 import { pluginHeader } from "./installPreview";
-import { capabilityList, firstDisposal, lexiconChoices, lexiconList, notice, permissionChange, publisherIdentity, releases } from "./parts";
-import { asksConsent, bindingFor, listNames, stuckChannel, USAGE_LANGUAGES, type PluginTab, type UsageLanguage, type VersionChange } from "./rules";
+import { firstDisposal, lexiconChoices, notice, permissionChange, publisherIdentity, releases } from "./parts";
+import { description, installation, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
+import { asksConsent, isPluginTab, listNames, stuckChannel, type PluginTab, type VersionChange } from "./rules";
+import { pluginUsage } from "./usage";
 import { pluginSettings } from "./settings";
 
 type Change = { change: VersionChange; allowedHosts: string[]; secrets: string[] };
@@ -57,29 +57,10 @@ function drawChange(slot: HTMLElement, read: Resource<Change>, consent: boolean,
   ]);
 }
 
-let usages = 0;
-
 const withIcon = (press: HTMLButtonElement, name: "trash") => {
   press.querySelector(".hv-button-body")!.prepend(icon({ grid: 24, name }));
   return press;
 };
-
-/** How to reach a library plugin from a script, one line per language. */
-function pluginUsage(section: HTMLElement, namespace: string, copy: HTMLTemplateElement, signal: AbortSignal): void {
-  const segmented = section.querySelector<HTMLElement>("[data-hv-segmented]")!;
-  const own = `usage-${++usages}`;
-  const draw = (language: UsageLanguage) => {
-    const chosen = USAGE_LANGUAGES.find((l) => l.value === language)!;
-    const line = chosen.line(bindingFor(namespace), namespace);
-    redraw(section.querySelector<HTMLElement>("[data-slot=usage-copy]")!, copyButton(copy, line, `Copy the ${chosen.label} line`));
-    redraw(section.querySelector<HTMLElement>("[data-slot=usage-code]")!, codeView(line, chosen.label, { language }));
-  };
-  if (segmented.dataset.usage !== own) {
-    segmented.dataset.usage = own;
-    segmented.addEventListener("hv-segment-change", (event) => draw(event.detail.value as UsageLanguage), { signal });
-  }
-  draw((segmented.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.value ?? "lua") as UsageLanguage);
-}
 
 onInstance("[data-screen=plugin]", (root, instance, signal) => {
   const { api, basePath } = instance;
@@ -154,8 +135,8 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
     "hv-tab-change",
     (event) => {
       const key = event.detail.tab.id.replace("plugin-tab-", "");
-      if (key === tab || !["overview", "versions", "permissions", "settings"].includes(key)) return;
-      tab = key as PluginTab;
+      if (key === tab || !isPluginTab(key)) return;
+      tab = key;
       drawNotices();
     },
     { signal },
@@ -488,8 +469,7 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
       headerSlot,
       pluginHeader({
         title: plugin.name,
-        subtitle: plugin.id,
-        copy,
+        lede: plugin.description,
         actions: [
           updatable &&
             button({ variant: "primary", "data-keep": "plugin-update", "data-needs": "plugins:create", onclick: (event: Event) => startUpdate(event.currentTarget as Element) }, `Update to ${plugin.latestVersion}`),
@@ -517,53 +497,48 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
     );
     drawNotices();
     redraw(
-      panel("overview"),
-      h(
-        "dl",
-        { class: "hv-facts" },
-        fact("Version", plugin.version),
-        fact("Type", plugin.type),
-        plugin.namespace && fact("Namespace", plugin.namespace),
-        fact(
-          "Source",
-          fromRegistry
-            ? h(
-                "span",
-                { class: "hv-inline" },
-                h(
-                  "span",
-                  null,
-                  "Plugin registry",
-                  plugin.registry?.channel ? `, ${plugin.registry.channel} channel` : plugin.registry ? `, pinned to ${plugin.version}: it won't update until it follows a channel again` : "",
-                ),
-              )
-            : h("span", { class: "hv-mono hv-break" }, plugin.url ?? plugin.source),
-        ),
-        plugin.sha256 && fact("SHA-256", h("span", { class: "hv-mono hv-break" }, plugin.sha256), true),
-        plugin.registry?.did && fact("Publisher", publisherIdentity(api, plugin.registry.did, Boolean(project?.official), signal), true),
-        plugin.loadedAt && fact("Loaded", timestamp(plugin.loadedAt)),
-        plugin.allowedHosts.length > 0 && fact("Reaches", plugin.allowedHosts.join(", ")),
-        plugin.description && fact("Description", plugin.description, true),
-        plugin.dependencies.length > 0 && fact("Depends on", plugin.dependencies.map((d) => `${d.id} ${d.version}`).join(", "), true),
-      ),
+      $("[data-slot=facts]"),
+      pluginFacts({
+        name: plugin.id,
+        copy,
+        type: plugin.type,
+        namespace: plugin.namespace,
+        metadata: metadataOf(project?.metadata, plugin),
+        channels: project?.channels,
+        publisher: plugin.registry?.did ? publisherIdentity(api, plugin.registry.did, Boolean(project?.official), signal) : undefined,
+        extra: [
+          fact("Version", h("span", { class: "hv-mono" }, plugin.version)),
+          fact(
+            "Source",
+            fromRegistry
+              ? `Plugin registry${plugin.registry?.channel ? `, ${plugin.registry.channel} channel` : `, pinned to ${plugin.version}: it won't update until it follows a channel again`}`
+              : h("span", { class: "hv-mono hv-break" }, plugin.url ?? plugin.source),
+            !fromRegistry,
+          ),
+          plugin.loadedAt && fact("Loaded", timestamp(plugin.loadedAt)),
+          plugin.sha256 && fact("SHA-256", h("span", { class: "hv-mono hv-break" }, plugin.sha256), true),
+        ],
+      }),
     );
-    // The old details page's usage, how a script reaches a library plugin.
+    redraw(panel("overview"), description(project?.sections ?? {}));
+    redraw($("[data-slot=installation]"), installation(project?.sections ?? {}));
     const usage = $<HTMLElement>("[data-slot=usage]");
     usage.hidden = !(plugin.type === "library" && plugin.namespace);
     if (!usage.hidden) pluginUsage(usage, plugin.namespace!, copy, signal);
     redraw(panel("versions"), releases({ channels: project?.channels ?? {}, releases: project?.releases.length ? project.releases : plugin.pendingReleases }, { installed: plugin.version }));
-    redraw(panel("permissions"), [
-      capabilityList(plugin.capabilities),
-      lexiconList(plugin.shippedLexicons),
-      plugin.recordScripts.length > 0 &&
-        h(
-          "section",
-          { class: "hv-section", "aria-label": "record scripts" },
-          h("h2", { class: "hv-section-title" }, "record scripts"),
-          h("p", { class: "hv-sub" }, "Its own script hears these collections' record events before yours."),
-          h("p", { class: "hv-mono hv-break" }, plugin.recordScripts.join(", ")),
-        ),
-    ]);
+    redraw(
+      panel("permissions"),
+      permissionsPanel({
+        report: plugin.capabilities,
+        allowedHosts: plugin.allowedHosts,
+        secrets: plugin.requiredSecrets,
+        dependencies: plugin.dependencies,
+        security: project?.sections.security,
+        version: plugin.version,
+      }),
+    );
+    redraw(panel("lexicons"), lexiconsPanel({ lexicons: plugin.shippedLexicons, installed: true, recordScripts: plugin.recordScripts, href: (nsid) => `${basePath}${corePaths.lexicon(nsid)}` }));
+    redraw(panel("scripts"), scriptsPanel({ report: plugin.capabilities, recordScripts: plugin.recordScripts, lexicons: plugin.shippedLexicons, hooks: plugin.hooks }));
     // Settings keep what's typed through a reload that doesn't change what they edit.
     const shape = JSON.stringify([plugin.version, plugin.loaded, plugin.requiredSecrets, plugin.secretsConfigured, plugin.capabilities.declared.map((c) => c.name)]);
     if (shape !== settingsShape) {

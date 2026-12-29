@@ -1,4 +1,4 @@
-import { attention, releasesByChannel, type Acceptance, type Capability, type CataloguePlugin, type HostChange, type InstalledPlugin, type PluginSettingDefinition, type ShippedLexicon } from "../../data/plugins";
+import { attention, releasesByChannel, type Acceptance, type Capability, type CapabilityReport, type CataloguePlugin, type HostChange, type InstalledPlugin, type PluginSettingDefinition, type ShippedLexicon } from "../../data/plugins";
 import { itemsOf, rowsOf } from "../../ui/listRows";
 
 export type PluginScope = "installed" | "registry";
@@ -173,8 +173,18 @@ export type UsageLanguage = (typeof USAGE_LANGUAGES)[number]["value"];
 
 export const RISK_TONES: Record<string, "neutral" | "accent" | "warning" | "danger"> = { low: "neutral", medium: "accent", high: "warning", critical: "danger" };
 
-export const TABS = ["overview", "versions", "permissions", "settings"] as const;
+export const TABS = ["overview", "permissions", "versions", "lexicons", "scripts", "settings"] as const;
 export type PluginTab = (typeof TABS)[number];
+
+/** The catalogue page's tabs that need the plugin's manifest. */
+export const MANIFEST_TABS = ["permissions", "lexicons", "scripts"] as const;
+
+/** The collections a plugin's record-script capabilities name. */
+export const recordScriptCollections = (report: CapabilityReport): string[] => [
+  ...new Set([...report.declared, ...report.requiredByImports].flatMap((c) => (c.name.startsWith("record_scripts:") ? (c.collections ?? []) : []))),
+];
+
+export const isPluginTab = (key: string): key is PluginTab => (TABS as readonly string[]).includes(key);
 
 /** What a settings form holds for each: text for a string or number, a flag, rows for a list, an option for an enum. "" reads the default. */
 export type SettingDraft = string | boolean | string[];

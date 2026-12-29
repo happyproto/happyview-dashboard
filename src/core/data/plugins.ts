@@ -16,8 +16,19 @@ export type CapabilityReport = { declared: Capability[]; requiredByImports: Capa
 export type LifecycleState = "active" | "deprecated" | "unavailable" | "retired" | (string & {});
 export type SecretDefinition = { key: string; name: string; description: string | null };
 
+/** What holds a lexicon here other than the plugin: the deployed project, the operator, the network, or another plugin. */
+export type LexiconHolder = { kind: "project" | "manual" | "network" | "plugin"; id?: string };
+
 /** A lexicon a plugin ships, and what installing it does here: adds it, already owns it, or leaves it to the source that holds it. */
-export type ShippedLexicon = { id: string; type: string | null; status: "adds" | "owned" | "held_elsewhere"; indexes: boolean; backfills: boolean };
+export type ShippedLexicon = {
+  id: string;
+  type: string | null;
+  status: "adds" | "owned" | "held_elsewhere";
+  indexes: boolean;
+  backfills: boolean;
+  /** Who holds a `held_elsewhere` lexicon, where the instance says. */
+  heldBy: LexiconHolder | null;
+};
 
 /** What becomes of a lexicon a removed plugin installed: kept as the operator's own, or removed with its records. */
 export type LexiconDisposal = "keep" | "remove";
@@ -35,7 +46,34 @@ export type PluginRelease = {
   installable: boolean;
   /** Why this instance's HappyView can't run the version, when it can't. */
   incompatible: string | null;
+  /** The registry saw its records change after it was published. */
+  suspect: boolean;
+  availability: Availability;
 };
+
+export type Availability = "available" | "pending" | "deletedAtSource" | (string & {});
+
+export type PluginAuthor = { name: string; url: string | null };
+
+/** What a version's artifact says about itself, on HappyView releases that pass it on. */
+export type PluginMetadata = {
+  license: string | null;
+  authors: PluginAuthor[];
+  keywords: string[];
+  namespace: string | null;
+  languageId: string | null;
+  extensions: string[];
+};
+
+export const NO_METADATA: PluginMetadata = { license: null, authors: [], keywords: [], namespace: null, languageId: null, extensions: [] };
+
+/** The catalogue's facts, with the language and extensions the plugin itself reports where the catalogue has none. */
+export const metadataOf = (catalogue: PluginMetadata | undefined, own: { languageId: string | null; extensions: string[] }): PluginMetadata => {
+  const base = catalogue ?? NO_METADATA;
+  return { ...base, languageId: base.languageId ?? own.languageId, extensions: base.extensions.length ? base.extensions : own.extensions };
+};
+
+export type PluginSections = { description?: string; installation?: string; changelog?: string; security?: string };
 
 export type InstalledPlugin = {
   id: string;
@@ -46,6 +84,9 @@ export type InstalledPlugin = {
   bannerUrl: string | null;
   type: "auth" | "interpreter" | "library" | (string & {});
   namespace: string | null;
+  /** An interpreter's language and the extensions it runs; empty for other plugins and older releases. */
+  languageId: string | null;
+  extensions: string[];
   source: string;
   url: string | null;
   sha256: string | null;
@@ -106,11 +147,14 @@ export type CataloguePlugin = {
   description: string | null;
   type: string;
   latestVersion: string | null;
+  iconUrl: string | null;
+  bannerUrl: string | null;
   channels: Record<string, { version: string; state: LifecycleState; installable: boolean }>;
   lifecycleState: LifecycleState;
   official: boolean;
   releases: PluginRelease[];
-  sections: { description?: string; installation?: string; security?: string };
+  sections: PluginSections;
+  metadata: PluginMetadata;
 };
 
 export type PluginPreview = {
@@ -120,6 +164,8 @@ export type PluginPreview = {
   description: string | null;
   type: string;
   namespace: string | null;
+  languageId: string | null;
+  extensions: string[];
   requiredSecrets: SecretDefinition[];
   dependencies: { id: string; version: string }[];
   allowedHosts: string[];
@@ -231,9 +277,19 @@ export function manifestUrlProblem(url: string): string | null {
 // Wire shapes and their mapping.
 
 type WireCap = { name: string; risk: string; description: string; collections?: string[]; hosts?: string[] };
-type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean };
+type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean; held_by?: unknown };
 type WireReport = { declared?: WireCap[]; required_by_imports?: WireCap[]; undeclared?: string[] };
-type WireRelease = { version: string; published_at: string | null; body: string | null; state: string; reason: string | null; installable: boolean; incompatible?: string | null };
+type WireRelease = {
+  version: string;
+  published_at: string | null;
+  body: string | null;
+  state: string;
+  reason: string | null;
+  installable: boolean;
+  incompatible?: string | null;
+  suspect?: boolean;
+  availability?: string;
+};
 export type WirePlugin = {
   id: string;
   name: string;
@@ -243,6 +299,8 @@ export type WirePlugin = {
   banner_url?: string | null;
   plugin_type: string;
   namespace?: string | null;
+  language_id?: string | null;
+  extensions?: string[];
   source?: string;
   url?: string | null;
   sha256?: string | null;
@@ -280,7 +338,7 @@ export const toReport = (r: WireReport | undefined): CapabilityReport => ({
   undeclared: r?.undeclared ?? [],
 });
 
-const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills });
+const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills, heldBy: toHolder(l.held_by) });
 
 export const toRelease = (r: WireRelease): PluginRelease => ({
   version: r.version,
@@ -290,10 +348,22 @@ export const toRelease = (r: WireRelease): PluginRelease => ({
   reason: r.reason,
   installable: r.installable && !r.incompatible,
   incompatible: r.incompatible ?? null,
+  suspect: r.suspect ?? false,
+  availability: r.availability ?? "available",
 });
 
 /** The code HappyView refuses a plugin built for a newer release with. */
 export const INCOMPATIBLE = "IncompatibleHappyView";
+
+const HOLDER_KINDS: ReadonlySet<string> = new Set<LexiconHolder["kind"]>(["project", "manual", "network", "plugin"]);
+
+/** A lexicon's holder as the instance sends it, or null for any shape it doesn't. */
+export function toHolder(wire: unknown): LexiconHolder | null {
+  if (!wire || typeof wire !== "object") return null;
+  const { kind, id } = wire as { kind?: unknown; id?: unknown };
+  if (typeof kind !== "string" || !HOLDER_KINDS.has(kind)) return null;
+  return { kind: kind as LexiconHolder["kind"], ...(typeof id === "string" ? { id } : {}) };
+}
 
 const UNKNOWN_HOST_FUNCTION = /unknown host function import '([^']+)'/;
 
@@ -321,6 +391,8 @@ export function toInstalled(p: WirePlugin): InstalledPlugin {
     bannerUrl: p.banner_url ?? null,
     type: p.plugin_type,
     namespace: p.namespace ?? null,
+    languageId: p.language_id ?? null,
+    extensions: p.extensions ?? [],
     source: p.source ?? "url",
     url: p.url ?? null,
     sha256: p.sha256 ?? null,
@@ -365,9 +437,29 @@ export type WireCatalogue = {
   channels?: Record<string, { version: string; state: string; installable: boolean }>;
   lifecycle_state: string;
   official: boolean;
+  icon_url?: string | null;
+  banner_url?: string | null;
   releases?: WireRelease[];
-  sections?: { description?: string; installation?: string; security?: string };
+  sections?: PluginSections;
+} & WireMetadata;
+
+type WireMetadata = {
+  license?: string | null;
+  authors?: { name: string; url?: string | null }[];
+  keywords?: string[];
+  namespace?: string | null;
+  language_id?: string | null;
+  extensions?: string[];
 };
+
+export const toMetadata = (w: WireMetadata): PluginMetadata => ({
+  license: w.license ?? null,
+  authors: (w.authors ?? []).map((a) => ({ name: a.name, url: a.url ?? null })),
+  keywords: w.keywords ?? [],
+  namespace: w.namespace ?? null,
+  languageId: w.language_id ?? null,
+  extensions: w.extensions ?? [],
+});
 
 export const toCatalogue = (p: WireCatalogue): CataloguePlugin => ({
   id: p.id,
@@ -379,8 +471,11 @@ export const toCatalogue = (p: WireCatalogue): CataloguePlugin => ({
   channels: Object.fromEntries(Object.entries(p.channels ?? {}).map(([k, c]) => [k, { version: c.version, state: c.state, installable: c.installable }])),
   lifecycleState: p.lifecycle_state,
   official: p.official,
+  iconUrl: p.icon_url ?? null,
+  bannerUrl: p.banner_url ?? null,
   releases: (p.releases ?? []).map(toRelease),
   sections: p.sections ?? {},
+  metadata: toMetadata(p),
 });
 
 export type WirePreview = {
@@ -390,6 +485,8 @@ export type WirePreview = {
   description?: string | null;
   plugin_type: string;
   namespace?: string | null;
+  language_id?: string | null;
+  extensions?: string[];
   required_secrets?: { key: string; name: string; description: string | null }[];
   dependencies?: { id: string; version: string }[];
   allowed_hosts?: string[];
@@ -407,6 +504,8 @@ export const toPreview = (p: WirePreview): PluginPreview => ({
   description: p.description ?? null,
   type: p.plugin_type,
   namespace: p.namespace ?? null,
+  languageId: p.language_id ?? null,
+  extensions: p.extensions ?? [],
   requiredSecrets: p.required_secrets ?? [],
   dependencies: p.dependencies ?? [],
   allowedHosts: p.allowed_hosts ?? [],

@@ -3,13 +3,12 @@ import Button from "@happyview/design-system/astro/Button.astro";
 import CopyButton from "@happyview/design-system/astro/CopyButton.astro";
 import Dialog from "@happyview/design-system/astro/Dialog.astro";
 import PanelTabs from "@happyview/design-system/astro/PanelTabs.astro";
-import Segmented from "@happyview/design-system/astro/Segmented.astro";
-import { USAGE_LANGUAGES } from "./rules";
+import PluginUsage from "./PluginUsage.astro";
 
 /**
- * One installed plugin (plugin.ts): what it is, its versions, the
- * permissions it was granted, and its settings, with Update, Switch
- * channel, Check for update, Reload, and Remove.
+ * One installed plugin (plugin.ts), laid out as the registry's page: what it
+ * is, what it may do, its versions, lexicons, scripts, and settings, with
+ * Update, Switch channel, Check for update, Reload, and Remove.
  */
 ---
 
@@ -18,34 +17,28 @@ import { USAGE_LANGUAGES } from "./rules";
   <div class="hv-slot" data-slot="header"></div>
   <div class="hv-detail-body" data-slot="body" hidden>
     <div class="hv-slot" data-slot="notices"></div>
+    <div class="hv-slot" data-slot="facts"></div>
     <PanelTabs
       id="plugin-tab"
       label="This plugin"
       tabs={[
         { key: "overview", label: "Overview" },
-        { key: "versions", label: "Versions" },
         { key: "permissions", label: "Permissions" },
+        { key: "versions", label: "Versions" },
+        { key: "lexicons", label: "Lexicons" },
+        { key: "scripts", label: "Scripts" },
         { key: "settings", label: "Settings" },
       ]}
     >
-      <div slot="overview" class="hv-slot">
+      <div slot="overview" class="hv-stack">
         <div class="hv-slot" data-panel="overview"></div>
-        <section class="hv-section" aria-labelledby="plugin-usage-heading" data-slot="usage" hidden>
-          <div class="hv-toolbar">
-            <h2 id="plugin-usage-heading" class="hv-section-title">use it from a script</h2>
-            <div class="hv-toolbar-end">
-              <Segmented label="Script language" value="lua" options={USAGE_LANGUAGES.map(({ value, label }) => ({ value, label }))} />
-              <span class="hv-slot" data-slot="usage-copy"></span>
-            </div>
-          </div>
-          <div class="hv-slot" data-slot="usage-code"></div>
-        </section>
+        <PluginUsage id="plugin-usage" />
+        <div class="hv-slot" data-slot="installation"></div>
       </div>
+      <div slot="permissions" class="hv-stack" data-panel="permissions"></div>
       <div slot="versions" class="hv-slot" data-panel="versions"></div>
-      <div slot="permissions" class="hv-slot">
-        <p class="hv-sub">What this plugin declared. Nothing else is granted.</p>
-        <div class="hv-slot" data-panel="permissions"></div>
-      </div>
+      <div slot="lexicons" class="hv-stack" data-panel="lexicons"></div>
+      <div slot="scripts" class="hv-stack" data-panel="scripts"></div>
       <div slot="settings" class="hv-slot" data-panel="settings"></div>
     </PanelTabs>
   </div>

@@ -421,7 +421,7 @@ test("the catalogue installs by project and channel", async ({ page }) => {
   });
 
   await page.goto(`/dashboard/plugins/add/${OFFICIAL_DID}/lua`);
-  await expect(fact(page.locator("main"), "Channels")).toContainText("latest: 1.0.0");
+  await expect(fact(page.locator("main"), "Channels")).toContainText("latest 1.0.0");
   await page.getByRole("button", { name: "Install", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Install Lua" });
   await expect(sheet).toBeVisible();
