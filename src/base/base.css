@@ -16,6 +16,14 @@ body {
   color: var(--hv-fg);
 }
 
+.hv-sidebar-foot .hv-logotype {
+  block-size: 40px;
+}
+
+.hv-gate-logo .hv-logotype {
+  block-size: 72px;
+}
+
 .hv-brand-logo {
   display: block;
   max-width: 10rem;
