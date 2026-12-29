@@ -3623,7 +3623,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
         // A DID the fixtures know resolves to its handle, as the instance's own lookup would.
         if (value.startsWith("did:")) {
           const user = team.find((u) => u.did === value);
-          const handle = value === OWNER.did ? OWNER.handle : value === OFFICIAL_PUBLISHER ? "happyproto.at" : (user?.handle ?? null);
+          const handle = value === OWNER.did ? OWNER.handle : value === OFFICIAL_PUBLISHER ? "publisher.example" : (user?.handle ?? null);
           const displayName = options?.profile ? FIXTURE_DISPLAY_NAMES[value] : undefined;
           return { did: value, handle, ...(displayName ? { displayName } : {}) };
         }
