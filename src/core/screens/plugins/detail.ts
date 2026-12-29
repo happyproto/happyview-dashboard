@@ -259,6 +259,7 @@ export function networkLexiconsPanel(declared: readonly DeclaredLexicon[], publi
               null,
               inline([!d.problem && declaredStanding(d), d.pinned && badge("pinned", "neutral"), d.bundled && badge("bundled copy", "neutral")].filter(Boolean)),
               d.problem && h("p", { class: "hv-field-error hv-plugin-under" }, d.problem),
+              d.note && h("p", { class: "hv-sub hv-plugin-under" }, d.note),
             ),
           ),
         ),

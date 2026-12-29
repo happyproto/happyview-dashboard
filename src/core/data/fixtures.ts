@@ -186,9 +186,9 @@ const feedsManifest: PluginPreview = {
   capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] },
   lexicons: [],
   networkLexicons: [
-    { nsid: "app.bsky.feed.post", authorityDid: "did:plc:z72i7hdynmk6r22z27h6tvur", cid: "bafyreib2rxk3rh6kzwq", pinned: null, bundled: false, heldBy: { kind: "network" }, match: "identical", changes: [], problem: null },
-    { nsid: "app.bsky.feed.like", authorityDid: "did:plc:z72i7hdynmk6r22z27h6tvur", cid: "bafyreia4l5h2bd4ckzm", pinned: "bafyreia4l5h2bd4ckzm", bundled: true, heldBy: null, match: null, changes: [], problem: null },
-    { nsid: "com.example.feeds.ranking", authorityDid: null, cid: null, pinned: null, bundled: false, heldBy: null, match: null, changes: [], problem: "'com.example.feeds.ranking' can't be fetched from its authority (no DNS record), and the plugin ships no copy of it" },
+    { nsid: "app.bsky.feed.post", authorityDid: "did:plc:z72i7hdynmk6r22z27h6tvur", cid: "bafyreib2rxk3rh6kzwq", pinned: null, bundled: false, heldBy: { kind: "network" }, match: "identical", changes: [], problem: null, note: "already tracked here: a change to it waits for the operator" },
+    { nsid: "app.bsky.feed.like", authorityDid: "did:plc:z72i7hdynmk6r22z27h6tvur", cid: "bafyreia4l5h2bd4ckzm", pinned: "bafyreia4l5h2bd4ckzm", bundled: true, heldBy: null, match: null, changes: [], problem: null, note: null },
+    { nsid: "com.example.feeds.ranking", authorityDid: null, cid: null, pinned: null, bundled: false, heldBy: null, match: null, changes: [], problem: "'com.example.feeds.ranking' can't be fetched from its authority (no DNS record), and the plugin ships no copy of it", note: null },
   ],
 };
 /** A URL plugin whose record scripts cover lexicons held here in a different copy. */

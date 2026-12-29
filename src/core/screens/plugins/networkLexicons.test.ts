@@ -13,7 +13,7 @@ import { installPreview } from "./installPreview";
 
 withDom();
 
-const declared = (over: Partial<DeclaredLexicon> = {}): DeclaredLexicon => ({ nsid: "app.bsky.feed.like", authorityDid: "did:plc:bsky", cid: "bafy1", pinned: null, bundled: false, heldBy: null, match: null, changes: [], problem: null, ...over });
+const declared = (over: Partial<DeclaredLexicon> = {}): DeclaredLexicon => ({ nsid: "app.bsky.feed.like", authorityDid: "did:plc:bsky", cid: "bafy1", pinned: null, bundled: false, heldBy: null, match: null, changes: [], problem: null, note: null, ...over });
 const preview = (networkLexicons: unknown): PluginPreview =>
   toPreview({ id: "feeds", name: "Feeds", version: "1.0.0", plugin_type: "library", network_lexicons: networkLexicons } as unknown as Parameters<typeof toPreview>[0]);
 
@@ -62,13 +62,13 @@ const sheet = async (read: PluginPreview, mayDeclare = true) => {
 describe("declared network lexicons", () => {
   test("are read as the instance sends them, and absent on an older HappyView", () => {
     const [full, bare] = toDeclared([
-      { nsid: "a.b.c", authority_did: "did:plc:x", cid: "bafy1", pinned: "bafy1", bundled: true, held_by: { kind: "manual" }, match: "extends", problem: "refused" },
+      { nsid: "a.b.c", authority_did: "did:plc:x", cid: "bafy1", pinned: "bafy1", bundled: true, held_by: { kind: "manual" }, match: "extends", problem: "refused", note: "already tracked here" },
       { nsid: "d.e.f", bundled: "yes", match: "incompatible", changes: [{ path: "defs.main", kind: "key_changed" }] },
       { authority_did: "did:plc:x" },
       null,
     ]);
-    expect(full).toEqual({ nsid: "a.b.c", authorityDid: "did:plc:x", cid: "bafy1", pinned: "bafy1", bundled: true, heldBy: { kind: "manual" }, match: "extends", changes: [], problem: "refused" });
-    expect(bare).toEqual({ nsid: "d.e.f", authorityDid: null, cid: null, pinned: null, bundled: false, heldBy: null, match: "incompatible", changes: [{ path: "defs.main", kind: "key_changed" }], problem: null });
+    expect(full).toEqual({ nsid: "a.b.c", authorityDid: "did:plc:x", cid: "bafy1", pinned: "bafy1", bundled: true, heldBy: { kind: "manual" }, match: "extends", changes: [], problem: "refused", note: "already tracked here" });
+    expect(bare).toEqual({ nsid: "d.e.f", authorityDid: null, cid: null, pinned: null, bundled: false, heldBy: null, match: "incompatible", changes: [{ path: "defs.main", kind: "key_changed" }], problem: null, note: null });
     expect(toDeclared([{ authority_did: "did:plc:x" }])).toEqual([]);
     expect(preview(undefined).networkLexicons).toEqual([]);
   });
@@ -82,7 +82,7 @@ describe("declared network lexicons", () => {
       "div",
       null,
       networkLexiconsPanel(
-        [declared({ pinned: "bafy1", bundled: true }), declared({ nsid: "a.held", heldBy: { kind: "manual" }, match: "extends" }), declared({ nsid: "a.bad", authorityDid: null, match: "incompatible", heldBy: { kind: "manual" }, changes: [{ path: "defs.main", kind: "key_changed" }] })],
+        [declared({ pinned: "bafy1", bundled: true, note: "already tracked here: a change to it waits for the operator" }), declared({ nsid: "a.held", heldBy: { kind: "manual" }, match: "extends" }), declared({ nsid: "a.bad", authorityDid: null, match: "incompatible", heldBy: { kind: "manual" }, changes: [{ path: "defs.main", kind: "key_changed" }] })],
         (did) => h("span", null, `publisher ${did}`),
       ),
     );
@@ -91,6 +91,7 @@ describe("declared network lexicons", () => {
     expect(rows[0]).toContain("tracks it");
     expect(rows[0]).toContain("pinned");
     expect(rows[0]).toContain("bundled copy");
+    expect(rows[0]).toContain("already tracked here: a change to it waits for the operator");
     expect(rows[1]).toContain("held, added by hand, this instance's copy is older");
     expect(rows[2]).toContain("held, added by hand, incompatible");
     expect(rows[2]).toContain("defs.main: changes the record key");

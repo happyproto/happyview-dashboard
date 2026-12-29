@@ -388,6 +388,8 @@ export type DeclaredLexicon = {
   changes: LexiconChange[];
   /** Why installing would be refused for it. */
   problem: string | null;
+  /** What installing leaves as it is, for one already tracked here. */
+  note: string | null;
 };
 
 const text = (wire: unknown): string | null => (typeof wire === "string" && wire ? wire : null);
@@ -407,6 +409,7 @@ export const toDeclared = (wire: unknown): DeclaredLexicon[] =>
                 match: d.match === "incompatible" ? "incompatible" : toMatch(d.match),
                 changes: toChanges(d.changes),
                 problem: text(d.problem),
+                note: text(d.note),
               },
             ]
           : [],
