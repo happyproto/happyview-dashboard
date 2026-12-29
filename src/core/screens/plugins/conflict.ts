@@ -1,14 +1,18 @@
 import { icon } from "@happyview/design-system/behaviors";
+import { changeText, onlyAdds } from "../../data/lexiconChanges";
 import type { HeldLexicon } from "../../data/plugins";
 import { h, type Child } from "../../dom/h";
 
 export type ConflictLinks = { lexicon: (id: string) => string; plugin: (id: string) => string };
 
-const wayForward = ({ heldBy }: HeldLexicon, links: ConflictLinks): Child => {
+const DELETE_IT = "This instance has a different version. Delete it (its records stay), then install this plugin.";
+
+const wayForward = ({ heldBy, changes }: HeldLexicon, links: ConflictLinks): Child => {
   switch (heldBy?.kind) {
-    case "manual":
     case "network":
-      return "This instance has a different version. Delete it (its records stay), then install this plugin.";
+      return onlyAdds(changes) ? "This plugin uses changes the lexicon's publisher hasn't published yet. Ask the plugin's author, or wait for the publisher to update it." : DELETE_IT;
+    case "manual":
+      return DELETE_IT;
     case "plugin":
       return heldBy.id
         ? ["The plugin ", h("a", { class: "hv-mono", href: links.plugin(heldBy.id) }, heldBy.id), " installed a different version. Uninstall it and remove its lexicons, then install this one."]
@@ -39,7 +43,15 @@ export function lexiconConflict(conflicts: readonly HeldLexicon[], message: stri
         : h(
             "ul",
             { class: "hv-plugin-list", role: "list" },
-            conflicts.map((c) => h("li", null, h("a", { class: "hv-mono", href: links.lexicon(c.id) }, c.id), h("span", { class: "hv-plugin-under" }, wayForward(c, links)))),
+            conflicts.map((c) =>
+              h(
+                "li",
+                null,
+                h("a", { class: "hv-mono", href: links.lexicon(c.id) }, c.id),
+                h("span", { class: "hv-plugin-under" }, wayForward(c, links)),
+                c.changes.length > 0 && h("ul", { class: "hv-plugin-list hv-sub", role: "list", "aria-label": "How its copy differs" }, c.changes.map((change) => h("li", null, changeText(change)))),
+              ),
+            ),
           ),
     ),
   );

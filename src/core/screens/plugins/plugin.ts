@@ -11,7 +11,7 @@ import { failed, resource, viewState, type Resource } from "../../dom/resource";
 import { corePaths, resolveCoreRoute } from "../../routes";
 import { onInstance, relativePath } from "../../shell/instanceFrame";
 import { viewing } from "../../shell/viewer";
-import { toast } from "../../ui/toasts";
+import { toast, toastWarnings } from "../../ui/toasts";
 import { forgetExecutors } from "../jobs/backfill";
 import { focusToolbar } from "../toolbar";
 import { pluginHeader } from "./installPreview";
@@ -339,7 +339,8 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
     removeDialog,
     async () => {
       try {
-        await api.removePlugin(id, { force: Boolean(dependents), lexicons: chosen(disposals) });
+        const { warnings } = await api.removePlugin(id, { force: Boolean(dependents), lexicons: chosen(disposals) });
+        toastWarnings(warnings);
         forgetExecutors(api);
         host().navigate(`${basePath}${corePaths.plugins()}`);
       } catch (cause) {

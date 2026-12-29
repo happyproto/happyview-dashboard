@@ -146,7 +146,7 @@ describe("network lexicons", () => {
 
   test("removing can take its records too, as a job", async () => {
     const { api, calls } = recorder({ "DELETE /admin/network-lexicons/a.b.c": { job_id: "j1", collection: "a.b.c" } });
-    expect(await api.deleteLexicon("a.b.c", "network", { deleteRecords: true })).toEqual({ jobId: "j1" });
+    expect(await api.deleteLexicon("a.b.c", "network", { deleteRecords: true })).toEqual({ jobId: "j1", warnings: [] });
     expect(calls[0]).toMatchObject({ method: "DELETE", path: "/admin/network-lexicons/a.b.c", query: "delete_records=true" });
   });
 });
@@ -241,7 +241,7 @@ describe("plugins", () => {
     const { api, calls } = recorder({ "DELETE /admin/plugins/lua": { error: "has dependents", dependents: ["a", "b"] } }, { "DELETE /admin/plugins/lua": 409 });
     await expect(api.removePlugin("lua")).rejects.toMatchObject({ status: 409, issues: [{ path: "a" }, { path: "b" }] });
     const forced = recorder({ "DELETE /admin/plugins/lua": { removed: ["lua", "a", "b"] } });
-    expect(await forced.api.removePlugin("lua", { force: true })).toEqual({ removed: ["lua", "a", "b"] });
+    expect(await forced.api.removePlugin("lua", { force: true })).toEqual({ removed: ["lua", "a", "b"], warnings: [] });
     expect(forced.calls[0]).toMatchObject({ query: "force=true" });
     expect(calls[0]!.query).toBeUndefined();
   });
@@ -306,7 +306,7 @@ describe("plugins", () => {
   test("fixtures: a plugin that installed a lexicon comes out once each is kept or removed", async () => {
     const api = fixtures();
     await expect(api.removePlugin("steam")).rejects.toMatchObject({ code: "LexiconsUndecided", issues: [{ path: "com.example.steam.game" }] });
-    expect(await api.removePlugin("steam", { lexicons: { "com.example.steam.game": "keep" } })).toEqual({ removed: ["steam"] });
+    expect(await api.removePlugin("steam", { lexicons: { "com.example.steam.game": "keep" } })).toEqual({ removed: ["steam"], warnings: [] });
   });
 
   test("fixtures: preview, install with accepted capabilities, secrets masked", async () => {

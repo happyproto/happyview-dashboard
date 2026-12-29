@@ -15,7 +15,7 @@ import { onInstance, relativePath } from "../../shell/instanceFrame";
 import { viewing } from "../../shell/viewer";
 import { editedBadge, handles } from "../../ui/memberName";
 import { tabNav } from "../../ui/tabNav";
-import { toast } from "../../ui/toasts";
+import { toast, toastWarnings } from "../../ui/toasts";
 import { mainRegion } from "../toolbar";
 import { detailsTab } from "./detailsTab";
 import { draftsFor, forget, reloaded, type LexiconDrafts } from "./drafts";
@@ -226,7 +226,8 @@ onInstance("[data-screen=lexicon]", (root, instance, signal) => {
     deleting,
     async () => {
       if (!shown) return;
-      const { jobId } = await api.deleteLexicon(nsid, shown.source, { deleteRecords: withRecords.checked });
+      const { jobId, warnings } = await api.deleteLexicon(nsid, shown.source, { deleteRecords: withRecords.checked });
+      toastWarnings(warnings);
       // The lexicon is gone, and its unsaved edits with it: nothing to ask about.
       discard();
       forget(basePath, nsid);

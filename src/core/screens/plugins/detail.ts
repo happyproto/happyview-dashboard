@@ -1,4 +1,5 @@
 import { capabilitiesByRisk, NO_METADATA, type Capability, type CapabilityReport, type CataloguePlugin, type LexiconHolder, type PluginHook, type PluginMetadata, type PluginSections, type SecretDefinition, type ShippedLexicon } from "../../data/plugins";
+import { changeText, type LexiconMatch } from "../../data/lexiconChanges";
 import { badge } from "../../dom/bits";
 import { copyButton } from "../../dom/copy";
 import { fact, h, type Child } from "../../dom/h";
@@ -150,9 +151,11 @@ const heldWords = (lead: "held" | "shared", holder: LexiconHolder | null): strin
   return `${lead}, ${FROM[holder.kind]}`;
 };
 
+const MATCH_WORDS: Record<LexiconMatch, string | null> = { identical: null, equivalent: "worded differently", extends: "this instance's copy is older", extended_by: "this instance's copy is newer" };
+
 const lexiconStanding = (l: ShippedLexicon, installed: boolean): HTMLElement => {
   if (l.status === "held_elsewhere") return badge(heldWords("held", l.heldBy), "neutral");
-  if (l.status === "shared") return badge(heldWords("shared", l.heldBy), "neutral");
+  if (l.status === "shared") return badge([heldWords("shared", l.heldBy), l.match && MATCH_WORDS[l.match]].filter(Boolean).join(", "), "neutral");
   if (l.status === "owned") return badge(installed ? "installed by it" : "already installed", "accent");
   return badge("installs it", "accent");
 };
@@ -185,7 +188,13 @@ export function lexiconsPanel({ lexicons, installed, recordScripts, href }: Lexi
             h(
               "tr",
               null,
-              h("th", { scope: "row", class: "hv-mono" }, href && l.status !== "adds" ? h("a", { href: href(l.id) }, l.id) : l.id, l.type && h("span", { class: "hv-sub hv-plugin-under" }, l.type)),
+              h(
+                "th",
+                { scope: "row", class: "hv-mono" },
+                href && l.status !== "adds" ? h("a", { href: href(l.id) }, l.id) : l.id,
+                l.type && h("span", { class: "hv-sub hv-plugin-under" }, l.type),
+                l.changes.length > 0 && h("ul", { class: "hv-plugin-list hv-sub", role: "list", "aria-label": "How its copy differs" }, l.changes.map((c) => h("li", null, changeText(c)))),
+              ),
               h("td", null, lexiconStanding(l, installed)),
               h("td", null, inline([l.indexes ? "indexed" : "not indexed", l.backfills && "backfilled", scripted.has(l.id) && badge("record script", "warning")].filter(Boolean))),
             ),
@@ -212,7 +221,7 @@ export type ScriptsInput = {
 export function scriptsPanel({ report, recordScripts, lexicons, hooks = [] }: ScriptsInput): Child[] {
   const caps = capabilitiesByRisk(report);
   const any = caps.some((c) => c.name === "record_scripts:any");
-  const shipped = new Set(lexicons.map((l) => l.id));
+  const shipped = new Set(lexicons.filter((l) => l.status === "adds" || l.status === "owned").map((l) => l.id));
   const collections = [...new Set([...recordScripts, ...recordScriptCollections(report)])];
   return [
     section(

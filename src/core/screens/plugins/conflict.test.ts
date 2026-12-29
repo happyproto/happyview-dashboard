@@ -45,18 +45,18 @@ describe("a lexicon conflict", () => {
     expect(refused).toBeInstanceOf(AdminApiError);
     expect((refused as AdminApiError).code).toBe(LEXICON_CONFLICT);
     expect((refused as AdminApiError).conflicts).toEqual([
-      { id: "org.atgrp.declaration", heldBy: { kind: "manual" } },
-      { id: "org.atgrp.member", heldBy: null },
+      { id: "org.atgrp.declaration", heldBy: { kind: "manual" }, changes: [] },
+      { id: "org.atgrp.member", heldBy: null, changes: [] },
     ]);
   });
 
   test("each holder gets its own way forward", () => {
     const panel = lexiconConflict(
       [
-        { id: "a.manual", heldBy: { kind: "manual" } },
-        { id: "a.network", heldBy: { kind: "network" } },
-        { id: "a.plugin", heldBy: { kind: "plugin", id: "games" } },
-        { id: "a.project", heldBy: { kind: "project" } },
+        { id: "a.manual", heldBy: { kind: "manual" }, changes: [] },
+        { id: "a.network", heldBy: { kind: "network" }, changes: [] },
+        { id: "a.plugin", heldBy: { kind: "plugin", id: "games" }, changes: [] },
+        { id: "a.project", heldBy: { kind: "project" }, changes: [] },
       ],
       "",
       links,
@@ -71,12 +71,22 @@ describe("a lexicon conflict", () => {
     expect(panel.querySelector<HTMLAnchorElement>("a[href='/lexicons/a.manual']")).not.toBeNull();
   });
 
+  test("a copy that only adds to a network lexicon waits on its publisher, with no delete offered", () => {
+    const adds = lexiconConflict([{ id: "a.b.c", heldBy: { kind: "network" }, changes: [{ path: "defs.main.record.properties.tag", kind: "added_property" }] }], "", links);
+    expect(adds.textContent).toContain("This plugin uses changes the lexicon's publisher hasn't published yet.");
+    expect(adds.textContent).not.toContain("Delete it");
+    expect(adds.textContent).toContain("defs.main.record.properties.tag: adds an optional property");
+    const breaks = lexiconConflict([{ id: "a.b.c", heldBy: { kind: "network" }, changes: [{ path: "defs.main", kind: "key_changed" }] }], "", links);
+    expect(breaks.textContent).toContain("Delete it (its records stay)");
+    expect(breaks.textContent).toContain("defs.main: changes the record key");
+  });
+
   test("without lexicons it shows the instance's message", () => {
     expect(lexiconConflict([], "Held elsewhere.", links).textContent).toContain("Held elsewhere.");
   });
 
   test("the install sheet shows it, with no Try again", async () => {
-    const slot = await sheet(new AdminApiError("invalid", "held elsewhere", { status: 400, code: LEXICON_CONFLICT, conflicts: [{ id: "org.atgrp.declaration", heldBy: { kind: "plugin", id: "games" } }] }));
+    const slot = await sheet(new AdminApiError("invalid", "held elsewhere", { status: 400, code: LEXICON_CONFLICT, conflicts: [{ id: "org.atgrp.declaration", heldBy: { kind: "plugin", id: "games" }, changes: [] }] }));
     expect(slot.textContent).toContain("A lexicon on this instance conflicts with this plugin");
     expect(slot.textContent).not.toContain("Couldn't load");
     expect(buttons(slot)).not.toContain("Try again");

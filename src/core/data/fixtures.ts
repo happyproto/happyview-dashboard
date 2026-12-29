@@ -152,7 +152,7 @@ const modqManifest: PluginPreview = {
     requiredByImports: [],
     undeclared: [],
   },
-  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null }],
+  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [] }],
   sha256: "78".repeat(32),
   previewDigest: null,
 };
@@ -165,11 +165,11 @@ const groupsManifest: PluginPreview = {
   description: "Group declarations and membership.",
   namespace: "groups",
   allowedHosts: [],
-  capabilities: { declared: [{ name: "record_scripts:shipped", risk: "medium", description: "Run its own script on records of the lexicons it ships.", collections: ["org.atgrp.declaration"] }], requiredByImports: [], undeclared: [] },
+  capabilities: { declared: [{ name: "record_scripts:named", risk: "high", description: "Run its own script on records in the collections it names.", collections: ["org.atgrp.declaration"] }], requiredByImports: [], undeclared: [] },
   lexicons: [
-    { id: "org.atgrp.declaration", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "network" } },
-    { id: "org.atgrp.member", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "plugin", id: "moderation-queue" } },
-    { id: "org.atgrp.invite", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null },
+    { id: "org.atgrp.declaration", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "network" }, match: "extended_by", changes: [] },
+    { id: "org.atgrp.member", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "plugin", id: "moderation-queue" }, match: "identical", changes: [] },
+    { id: "org.atgrp.invite", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [] },
   ],
 };
 /** A URL plugin whose record scripts cover lexicons held here in a different copy. */
@@ -2228,8 +2228,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       lexicons: ["com.example.steam.game"],
       droppedLexicons: [],
       shippedLexicons: [
-        { id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null },
-        { id: "com.example.games.profile", type: "record", status: "held_elsewhere", indexes: true, backfills: true, heldBy: null },
+        { id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [] },
+        { id: "com.example.games.profile", type: "record", status: "held_elsewhere", indexes: true, backfills: true, heldBy: null, match: null, changes: [] },
       ],
       hooks: [],
     },
@@ -2263,7 +2263,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] },
       lexicons: ["com.example.search.doc"],
       droppedLexicons: ["com.example.search.legacyDoc"],
-      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null }],
+      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [] }],
       hooks: [],
     },
     {
@@ -2664,9 +2664,9 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           const now = new Date().toISOString();
           const id = `del-${Date.now()}`;
           jobs.unshift({ id, type: "happyview.delete-collection", status: "running", input: { collection: nsid }, progress: null, result: null, error: null, createdBy: OWNER.did, attempt: 1, createdAt: now, startedAt: now, completedAt: null });
-          return { jobId: id };
+          return { jobId: id, warnings: [] };
         }
-        return {};
+        return { warnings: [] };
       }),
 
     updateLexiconSettings: (nsid, patch: LexiconSettingsPatch) =>
@@ -3834,9 +3834,9 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
               status: 400,
               code: LEXICON_CONFLICT,
               conflicts: [
-                { id: "org.atgrp.declaration", heldBy: { kind: "manual" } },
-                { id: "org.atgrp.member", heldBy: { kind: "plugin", id: "moderation-queue" } },
-                { id: "org.atgrp.invite", heldBy: { kind: "project" } },
+                { id: "org.atgrp.declaration", heldBy: { kind: "network" }, changes: [{ path: "defs.main.record.properties.tags", kind: "added_property" }] },
+                { id: "org.atgrp.member", heldBy: { kind: "plugin", id: "moderation-queue" }, changes: [{ path: "defs.main.record.properties.role", kind: "type_changed", from: "string", to: "integer" }] },
+                { id: "org.atgrp.invite", heldBy: { kind: "manual" }, changes: [{ path: "defs.main", kind: "key_changed" }] },
               ],
             });
           }
@@ -3974,7 +3974,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           });
         }
         for (const r of removed) installed.splice(installed.findIndex((p) => p.id === r), 1);
-        return { removed };
+        return { removed, warnings: [] };
       }),
 
     getPluginSecrets: (id) =>

@@ -13,7 +13,7 @@ const report = (...declared: { name: string; risk: string; collections?: string[
   requiredByImports: [],
   undeclared: [],
 });
-const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: LexiconHolder | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy });
+const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: LexiconHolder | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy, match: null, changes: [] });
 
 describe("facts", () => {
   test("an older HappyView without the registry's fields shows what it has, and no stray zeros", () => {
@@ -90,6 +90,11 @@ describe("scripts", () => {
     expect(rows[1]).toContain("app.bsky.feed.post");
   });
 
+  test("a collection whose lexicon another source holds needs :named, even when shared", () => {
+    const panel = h("div", null, scriptsPanel({ report: report(), recordScripts: ["a.shared", "a.held"], lexicons: [lexicon("a.shared", "shared", { kind: "manual" }), lexicon("a.held", "held_elsewhere", { kind: "network" })] }));
+    expect([...panel.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual([expect.stringContaining("record_scripts:named"), expect.stringContaining("record_scripts:named")]);
+  });
+
   test("record_scripts:any covers every collection", () => {
     expect(text(scriptsPanel({ report: report({ name: "record_scripts:any", risk: "critical" }), recordScripts: [], lexicons: [] }))).toContain("every record");
   });
@@ -136,6 +141,20 @@ describe("lexicons another source holds", () => {
     expect(standing("shared", { kind: "project" })).toContain("shared, from the project");
     expect(standing("shared", null)).toContain("shared with another source");
     expect(standing("shared", null)).toContain("Lexicons another source holds stay where they are.");
+  });
+
+  test("a shared lexicon says how the two copies match", () => {
+    const matched = (match: ShippedLexicon["match"]) => text(lexiconsPanel({ lexicons: [{ ...lexicon("a.b.c", "shared", { kind: "network" }), match }], installed: false, recordScripts: [] }));
+    expect(matched("identical")).toContain("shared, from the network");
+    expect(matched("identical")).not.toContain("shared, from the network,");
+    expect(matched("equivalent")).toContain("shared, from the network, worded differently");
+    expect(matched("extends")).toContain("shared, from the network, this instance's copy is older");
+    expect(matched("extended_by")).toContain("shared, from the network, this instance's copy is newer");
+  });
+
+  test("a held lexicon lists how the plugin's copy differs", () => {
+    const held = { ...lexicon("a.b.c", "held_elsewhere", { kind: "manual" }), changes: [{ path: "defs.main.record.properties.a", kind: "type_changed" as const, from: "string", to: "integer" }] };
+    expect(text(lexiconsPanel({ lexicons: [held], installed: false, recordScripts: [] }))).toContain("defs.main.record.properties.a: changes its type from string to integer");
   });
 
   test("a held one names its holder the same way", () => {
