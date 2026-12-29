@@ -80,6 +80,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
   let installing = false;
   let failure: unknown = null;
   let previewed: PluginPreview | null = null;
+  let updating = new Set<string>();
   const foot = ctx.foot ?? h("div", { class: "hv-dialog-actions" });
 
   const plan = () => installPlan(project, channel, version);
@@ -95,6 +96,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
   function read() {
     run.abort();
     run = new AbortController();
+    updating = new Set();
     const own = AbortSignal.any([signal, run.signal]);
     return resource(() => api.previewPlugin(source()), draw, own);
   }
@@ -109,6 +111,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
           : { registry: current.pinned ? { did, name, version: current.version! } : { did, name, channel: current.channel, expectedVersion: p.registry?.version ?? p.version } },
         acceptance(p.capabilities, p.lexicons),
         p.previewDigest,
+        p.lexicons.filter((l) => l.updatable && updating.has(l.id)).map((l) => l.id),
       )
       .catch((cause: unknown) => {
         if (!isPreviewChanged(cause)) throw cause;
@@ -301,7 +304,12 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
         }),
         project?.sections.description && description(project.sections),
         permissionsPanel({ report: p.capabilities, allowedHosts: p.allowedHosts, secrets: p.requiredSecrets, dependencies: p.dependencies, security: project?.sections.security }),
-        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "lexicons" }, h("h2", { class: "hv-section-title" }, "lexicons"), lexiconsPanel({ lexicons: p.lexicons, installed: false, recordScripts: recordScriptCollections(p.capabilities) })),
+        p.lexicons.length > 0 && h("section", { class: "hv-section", "aria-label": "lexicons" }, h("h2", { class: "hv-section-title" }, "lexicons"), lexiconsPanel({
+              lexicons: p.lexicons,
+              installed: false,
+              recordScripts: recordScriptCollections(p.capabilities),
+              update: { chosen: updating, toggle: (id, on) => void (on ? updating.add(id) : updating.delete(id)) },
+            })),
         recordScriptCollections(p.capabilities).length > 0 && scriptsPanel({ report: p.capabilities, recordScripts: [], lexicons: p.lexicons }),
         failure !== null && installFailure(failure),
         !ctx.foot && foot,

@@ -2038,9 +2038,14 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
       return toPreview(await request<WirePreview>("POST", "/admin/plugins/preview", originBody(origin)).catch(newerHappyView));
     },
 
-    async installPlugin(origin, accepted, previewDigest) {
+    async installPlugin(origin, accepted, previewDigest, updateLexicons = []) {
       return toInstalled(
-        await request<WirePlugin>("POST", "/admin/plugins", { ...originBody(origin), ...acceptanceBody(accepted), ...previewedBody(previewDigest) }).catch(newerHappyView),
+        await request<WirePlugin>("POST", "/admin/plugins", {
+          ...originBody(origin),
+          ...acceptanceBody(accepted),
+          ...previewedBody(previewDigest),
+          ...(updateLexicons.length ? { update_lexicons: [...updateLexicons] } : {}),
+        }).catch(newerHappyView),
       );
     },
 

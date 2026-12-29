@@ -13,7 +13,7 @@ const report = (...declared: { name: string; risk: string; collections?: string[
   requiredByImports: [],
   undeclared: [],
 });
-const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: LexiconHolder | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy, match: null, changes: [] });
+const lexicon = (id: string, status: ShippedLexicon["status"], heldBy: LexiconHolder | null = null): ShippedLexicon => ({ id, type: "record", status, indexes: true, backfills: false, heldBy, match: null, changes: [], updatable: false });
 
 describe("facts", () => {
   test("an older HappyView without the registry's fields shows what it has, and no stray zeros", () => {

@@ -40,6 +40,8 @@ export type ShippedLexicon = {
   match: LexiconMatch | null;
   /** For `held_elsewhere`: what the plugin's copy changes. */
   changes: LexiconChange[];
+  /** For `shared`: the copy here is the operator's own and the plugin's extends it, so an install can update it. */
+  updatable: boolean;
 };
 
 /** What becomes of a lexicon a removed plugin installed: kept as the operator's own, or removed with its records. */
@@ -289,7 +291,7 @@ export function manifestUrlProblem(url: string): string | null {
 // Wire shapes and their mapping.
 
 type WireCap = { name: string; risk: string; description: string; collections?: string[]; hosts?: string[] };
-type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean; held_by?: unknown; match?: unknown; changes?: unknown };
+type WireShipped = { id: string; lexicon_type: string | null; status: ShippedLexicon["status"]; indexes: boolean; backfills: boolean; held_by?: unknown; match?: unknown; changes?: unknown; updatable?: unknown };
 type WireReport = { declared?: WireCap[]; required_by_imports?: WireCap[]; undeclared?: string[] };
 type WireRelease = {
   version: string;
@@ -350,7 +352,7 @@ export const toReport = (r: WireReport | undefined): CapabilityReport => ({
   undeclared: r?.undeclared ?? [],
 });
 
-const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills, heldBy: toHolder(l.held_by), match: toMatch(l.match), changes: toChanges(l.changes) });
+const toShipped = (l: WireShipped): ShippedLexicon => ({ id: l.id, type: l.lexicon_type, status: l.status, indexes: l.indexes, backfills: l.backfills, heldBy: toHolder(l.held_by), match: toMatch(l.match), changes: toChanges(l.changes), updatable: l.updatable === true });
 
 export const toRelease = (r: WireRelease): PluginRelease => ({
   version: r.version,
