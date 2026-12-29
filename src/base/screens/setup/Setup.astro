@@ -1,4 +1,6 @@
 ---
+import Logotype from "@happyview/design-system/astro/Logotype.astro";
+import logotype from "@happyview/design-system/happyview/logotype.svg?raw";
 import Icon from "@happyview/design-system/astro/Icon.astro";
 import Button from "@happyview/design-system/astro/Button.astro";
 import Dialog from "@happyview/design-system/astro/Dialog.astro";
@@ -11,7 +13,7 @@ import InstanceFrame from "../../../core/shell/InstanceFrame.astro";
 <main class="hv-root hv-gate" data-focus>
   <div class="hv-gate-column hv-first-run">
     <div>
-      <div class="hv-gate-logo"><span class="hv-wordmark">HappyView</span></div>
+      <div class="hv-gate-logo"><Logotype svg={logotype} alt="HappyView" /></div>
       <h1 class="hv-gate-title">Welcome to HappyView</h1>
       <p class="hv-gate-purpose">Let's get your AppView ready for the AT Protocol network.</p>
     </div>

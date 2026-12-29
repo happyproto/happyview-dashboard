@@ -40,7 +40,7 @@
     "e2e": "playwright test"
   },
   "peerDependencies": {
-    "@happyview/design-system": "^1.15.3",
+    "@happyview/design-system": "^1.16.0",
     "@happyview/oauth-client-browser": "1.5.0-beta.2",
     "astro": "^7.5.3"
   },
@@ -51,7 +51,7 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
-    "@happyview/design-system": "1.15.3",
+    "@happyview/design-system": "1.16.0",
     "@happyview/oauth-client-browser": "1.5.0-beta.2",
     "@playwright/test": "^1.60.0",
     "@types/bun": "^1.4.1",

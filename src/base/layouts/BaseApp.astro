@@ -1,4 +1,6 @@
 ---
+import Logotype from "@happyview/design-system/astro/Logotype.astro";
+import logotype from "@happyview/design-system/happyview/logotype.svg?raw";
 import "@happyview/design-system/happyui.css";
 import "../../core/core.css";
 import "../base.css";
@@ -12,7 +14,7 @@ import BaseGate from "../gate/BaseGate.astro";
 <Dashboard title="HappyView">
   <BaseGate />
   <AdminFrame>
-    <span slot="brand" class="hv-wordmark" data-brand>HappyView</span>
+    <span slot="brand" class="hv-wordmark" data-brand><Logotype svg={logotype} alt="HappyView" /></span>
     <div class="hv-banner-slot" data-banners transition:persist="hv-base-banners"></div>
     <slot />
   </AdminFrame>
