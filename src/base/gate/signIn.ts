@@ -1,6 +1,7 @@
 import type { HappyViewBrowserClient } from "@happyview/oauth-client-browser";
 import { resolveHandle, type Resolution } from "../auth/resolveHandle";
 import { keepReturn } from "../auth/returnTo";
+import { SIGN_IN_COPY, signInCopy, type SignInCopy } from "./signInCopy";
 
 const RESOLVE_DEBOUNCE_MS = 450;
 
@@ -9,19 +10,19 @@ const looksResolvable = (value: string) => value.length >= 4 && value.includes("
 
 type Status = { text: string; code?: string; tone: "muted" | "error" };
 
-export function describe(resolution: Resolution, error: string | null, expired: boolean): Status {
+export function describe(resolution: Resolution, error: string | null, expired: boolean, copy: SignInCopy = SIGN_IN_COPY): Status {
   if (error) return { text: error, tone: "error" };
   switch (resolution.status) {
     case "resolving":
-      return { text: "Looking up that handle…", tone: "muted" };
+      return { text: copy.resolving, tone: "muted" };
     case "resolved":
-      return { text: "Found on ", code: resolution.pds, tone: "muted" };
+      return { text: copy.found, code: resolution.pds, tone: "muted" };
     case "not-found":
-      return { text: "No account found for that handle.", tone: "error" };
+      return { text: copy.notFound, tone: "error" };
     case "unreachable":
-      return { text: "Couldn’t reach that handle’s server. You can still continue.", tone: "error" };
+      return { text: copy.unreachable, tone: "error" };
     default:
-      return { text: expired ? "Your session expired. Sign in again to continue." : "", tone: "muted" };
+      return { text: expired ? copy.expired : "", tone: "muted" };
   }
 }
 
@@ -35,6 +36,7 @@ export function bindSignIn(form: HTMLFormElement, client: () => HappyViewBrowser
   const status = form.querySelector<HTMLElement>(".hv-gate-status")!;
   const button = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
   const label = button.querySelector<HTMLElement>("[data-label]")!;
+  const copy = signInCopy(form.dataset["copy"]);
   let resolution: Resolution = { status: "idle" };
   let error: string | null = null;
   let redirecting = false;
@@ -42,7 +44,7 @@ export function bindSignIn(form: HTMLFormElement, client: () => HappyViewBrowser
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const render = () => {
-    const { text, code, tone } = describe(resolution, error, expired());
+    const { text, code, tone } = describe(resolution, error, expired(), copy);
     status.dataset.tone = tone;
     status.replaceChildren(text);
     if (code) {
@@ -55,7 +57,7 @@ export function bindSignIn(form: HTMLFormElement, client: () => HappyViewBrowser
     input.setAttribute("aria-invalid", String(invalid));
     input.disabled = redirecting;
     button.disabled = redirecting;
-    label.textContent = redirecting ? "Taking you to your server…" : "Continue";
+    label.textContent = redirecting ? copy.redirecting : copy.submit;
   };
 
   const typed = () => {
@@ -85,7 +87,7 @@ export function bindSignIn(form: HTMLFormElement, client: () => HappyViewBrowser
     if (redirecting) return;
     // Continue stays enabled, so it's visible in every theme; an empty field says what's missing.
     if (!value) {
-      error = "Enter your handle to continue.";
+      error = copy.empty;
       render();
       return;
     }
@@ -98,7 +100,7 @@ export function bindSignIn(form: HTMLFormElement, client: () => HappyViewBrowser
       await client().signInRedirect(value);
     } catch (cause) {
       redirecting = false;
-      error = cause instanceof Error ? cause.message : "Could not start sign-in. Check the handle and try again.";
+      error = cause instanceof Error ? cause.message : copy.failed;
       render();
     }
   };
