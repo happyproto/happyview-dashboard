@@ -115,6 +115,8 @@ export type InstalledPlugin = {
   latestVersion: string | null;
   latestInstallable: boolean;
   pendingReleases: PluginRelease[];
+  /** The latest channel's version, when a prerelease follower could switch to it. */
+  stableVersion: string | null;
   registry: {
     did: string | null;
     name: string | null;
@@ -201,6 +203,7 @@ export function attention(p: InstalledPlugin): string[] {
   if (p.registry?.installedState === "retired") out.push("Retired version");
   if (p.requiredSecrets.length > 0 && !p.secretsConfigured) out.push("Needs configuration");
   if (p.updateAvailable && p.latestInstallable) out.push("Update available");
+  else if (p.stableVersion) out.push("Stable available");
   if (p.loaded && p.beyondConsent.length > 0) out.push("Update needs consent");
   return out;
 }
@@ -326,6 +329,7 @@ export type WirePlugin = {
   latest_version?: string | null;
   latest_version_installable?: boolean;
   pending_releases?: WireRelease[];
+  stable_version?: string | null;
   registry?: {
     did: string | null;
     name: string | null;
@@ -424,6 +428,7 @@ export function toInstalled(p: WirePlugin): InstalledPlugin {
     latestVersion: p.latest_version ?? null,
     latestInstallable: p.latest_version_installable ?? true,
     pendingReleases: (p.pending_releases ?? []).map(toRelease),
+    stableVersion: p.stable_version ?? null,
     registry: p.registry
       ? {
           did: p.registry.did,

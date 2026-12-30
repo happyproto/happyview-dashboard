@@ -230,6 +230,10 @@ describe("plugins", () => {
       capabilities: { declared: [{ name: "log", risk: "low", description: "" }, { name: "net", risk: "critical", description: "" }] },
     });
     expect(attention(p)).toEqual(["Retired version", "Needs configuration", "Update available"]);
+    const beta = toInstalled({ id: "y", name: "Y", version: "1.0.0-beta.5", plugin_type: "library", stable_version: "1.0.0", capabilities: { declared: [] } });
+    expect(beta.stableVersion).toBe("1.0.0");
+    expect(attention(beta)).toEqual(["Stable available"]);
+    expect(attention({ ...beta, updateAvailable: true, latestVersion: "1.0.0-beta.6" })).toEqual(["Update available"]);
     expect(capabilitiesByRisk(p.capabilities).map((c) => c.name)).toEqual(["net", "log"]);
     expect(newCapabilities({ declared: [], requiredByImports: [], undeclared: [] }, p.capabilities).length).toBe(2);
     expect(manifestUrlProblem("ftp://x")).not.toBeNull();

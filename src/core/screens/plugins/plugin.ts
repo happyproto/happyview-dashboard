@@ -241,12 +241,12 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
     );
   };
 
-  const startSwitch = (opener: Element | null) => {
+  const startSwitch = (opener: Element | null, to?: string) => {
     const data = current();
     if (!data) return;
     const { plugin, project } = data;
     const channels = project ? Object.entries(project.channels) : [];
-    channel = plugin.registry?.channel ?? (project?.channels.latest ? "latest" : channels[0]![0]);
+    channel = to ?? plugin.registry?.channel ?? (project?.channels.latest ? "latest" : channels[0]![0]);
     consent = false;
     titled(switchDialog, `Switch ${plugin.name}'s channel`);
     drawSwitch();
@@ -425,6 +425,9 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
       updatable &&
         plugin.registry?.installedState !== "retired" &&
         notice([`${plugin.latestVersion} is out${plugin.registry?.channel ? ` on the ${plugin.registry.channel} channel` : ""}. `, tab !== "versions" && link("See what's new", () => openTab("versions"))]),
+      plugin.stableVersion &&
+        fromRegistry &&
+        notice([`${plugin.stableVersion} is out on the latest channel. `, changes && link("Switch to latest", (event) => startSwitch(event.currentTarget as Element, "latest"))]),
       plugin.requiredSecrets.length > 0 &&
         !plugin.secretsConfigured &&
         notice([`Needs configuration: ${listNames(plugin.requiredSecrets)}. `, tab !== "settings" && link("Open Settings", () => openTab("settings"))], true),

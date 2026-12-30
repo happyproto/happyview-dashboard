@@ -164,6 +164,14 @@ describe("shell notices", () => {
     expect(pluginBadge([])).toBeUndefined();
   });
 
+  test("a newer stable release shows and counts like an update", () => {
+    const plugin = (id: string, stableVersion: string | null) => ({ id, name: id, updateAvailable: false, latestVersion: "1.0.0-beta.5", stableVersion }) as InstalledPlugin;
+    const list = [plugin("lua", "1.0.0"), plugin("db", null)];
+    expect(pluginUpdates(list, () => null)).toEqual([{ id: "lua", name: "lua", version: "1.0.0" }]);
+    expect(pluginUpdates(list, (id) => (id === "lua" ? "1.0.0" : null))).toEqual([]);
+    expect(pluginBadge(list)).toEqual({ text: "1", label: "1 plugin update", tone: "accent" });
+  });
+
   test("unresolved dead letters count on the Scripts item", () => {
     expect(deadLetterBadge(0)).toBeUndefined();
     expect(deadLetterBadge(1)).toEqual({ text: "1", label: "1 unresolved dead letter", tone: "danger" });

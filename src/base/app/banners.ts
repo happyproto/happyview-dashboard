@@ -123,7 +123,10 @@ export type PluginUpdate = Pick<InstalledPlugin, "id" | "name"> & { version: str
 
 /** The plugin updates not yet dismissed at their version. */
 export function pluginUpdates(plugins: InstalledPlugin[], seen: (id: string) => string | null): PluginUpdate[] {
-  return plugins.flatMap((p) => (p.updateAvailable && p.latestVersion && seen(p.id) !== p.latestVersion ? [{ id: p.id, name: p.name, version: p.latestVersion }] : []));
+  return plugins.flatMap((p) => {
+    const version = p.updateAvailable ? p.latestVersion : p.stableVersion;
+    return version && seen(p.id) !== version ? [{ id: p.id, name: p.name, version }] : [];
+  });
 }
 
 export function pluginBanner(updates: PluginUpdate[], href: (id?: string) => string, dismiss: () => void): HTMLElement | null {
@@ -138,7 +141,7 @@ export function pluginBanner(updates: PluginUpdate[], href: (id?: string) => str
 }
 
 export function pluginBadge(plugins: InstalledPlugin[]): NavBadge | undefined {
-  const n = plugins.filter((p) => p.updateAvailable).length;
+  const n = plugins.filter((p) => p.updateAvailable || p.stableVersion).length;
   return n > 0 ? { text: String(n), label: n === 1 ? "1 plugin update" : `${n} plugin updates`, tone: "accent" } : undefined;
 }
 

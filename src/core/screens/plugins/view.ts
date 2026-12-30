@@ -122,7 +122,7 @@ export function pluginsView(s: PluginsState): PluginsView {
                   h("a", { class: "hv-row-link", href: `${s.basePath}${corePaths.plugin(p.id)}` }, p.name),
                   h("span", { class: "hv-row-kicker hv-mono" }, p.namespace ?? p.id),
                 ),
-                h("span", { class: "hv-inline" }, attention(p).map((a) => badge(a, a === "Update available" ? "accent" : a === "Update needs consent" ? "warning" : "danger")), badge(p.type)),
+                h("span", { class: "hv-inline" }, attention(p).map((a) => badge(a, a === "Update available" || a === "Stable available" ? "accent" : a === "Update needs consent" ? "warning" : "danger")), badge(p.type)),
               ),
               h("dl", { class: "hv-facts" }, fact("version", p.version), p.description && fact("does", p.description, true)),
             ),
