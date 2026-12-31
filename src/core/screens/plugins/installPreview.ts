@@ -12,35 +12,45 @@ import { toast } from "../../ui/toasts";
 import { forgetExecutors } from "../jobs/backfill";
 import { lexiconConflict, type ConflictLinks } from "./conflict";
 import { description, lexiconsPanel, permissionsPanel, pluginFacts, scriptsPanel } from "./detail";
+import { pluginBanner, pluginMark, type PluginLook } from "./mark";
 import { consentBox, notice, publisherIdentity, thirdPartyWarning } from "./parts";
 import { defaultChannel, installBlocked, installPlan, recordScriptCollections } from "./rules";
 
-/** A plugin's heading, as the DS PageHeader writes it: the page's, or, in a sheet whose head names the kind, a level lower. */
+/**
+ * A plugin's heading, as the DS PageHeader writes it: the page's, or, in a
+ * sheet whose head names the kind, a level lower. Given its `look`, its icon
+ * sits beside the title, and a page's banner above it.
+ */
 export function pluginHeader({
   title,
   lede,
   sheet = false,
   meta,
   actions,
+  look,
 }: {
   title: string;
   lede?: string | null;
   sheet?: boolean;
   meta?: Child;
   actions?: Child;
+  look?: PluginLook;
 }): HTMLElement {
-  return h(
+  const heading = h(
+    "div",
+    { class: "hv-page-header-heading" },
+    h(sheet ? "h3" : "h1", { class: "hv-page-header-title" }, title),
+    lede && h("p", { class: "hv-page-intro-lede" }, lede),
+    meta && h("div", null, meta),
+  );
+  const header = h(
     "header",
     { class: sheet ? "hv-page-header hv-page-header--sheet" : "hv-page-header hv-page-header--detail" },
-    h(
-      "div",
-      { class: "hv-page-header-heading" },
-      h(sheet ? "h3" : "h1", { class: "hv-page-header-title" }, title),
-      lede && h("p", { class: "hv-page-intro-lede" }, lede),
-      meta && h("div", null, meta),
-    ),
+    look ? h("div", { class: "hv-plugin-heading" }, pluginMark(look, "page"), heading) : heading,
     actions && h("div", { class: "hv-page-header-actions" }, actions),
   );
+  const banner = look && !sheet ? pluginBanner(look.bannerUrl) : null;
+  return banner ? h("div", { class: "hv-plugin-head" }, banner, header) : header;
 }
 
 export type InstallContext = {
@@ -280,7 +290,7 @@ export function installPreview(slot: HTMLElement, ctx: InstallContext, signal: A
     const chosen = current.pinned ? undefined : project?.channels[current.channel];
     const blocked = installBlocked(project, channel, chosen);
     redraw(slot, [
-      pluginHeader({ title: p.name, lede: p.description, sheet: ctx.sheet }),
+      pluginHeader({ title: p.name, lede: p.description, sheet: ctx.sheet, look: project }),
       h(
         "div",
         { class: "hv-stack" },

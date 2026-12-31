@@ -13,7 +13,7 @@ type Installed = Loaded<{ plugins: InstalledPlugin[]; encryptionConfigured: bool
 
 async function render(
   scope: PluginScope,
-  { query = "", type = "", installed, catalogue }: { query?: string; type?: string; installed?: Installed; catalogue?: (all: CataloguePlugin[]) => CataloguePlugin[] } = {},
+  { query = "", type = "", grouped = false, installed, catalogue }: { query?: string; type?: string; grouped?: boolean; installed?: Installed; catalogue?: (all: CataloguePlugin[]) => CataloguePlugin[] } = {},
 ) {
   const api = createFixtureAdapter({ latencyMs: 0 });
   const [plugins, listed] = await Promise.all([api.listPlugins(), api.listPluginCatalogue()]);
@@ -25,6 +25,7 @@ async function render(
     query,
     type,
     sort: "attention",
+    grouped,
     basePath: "/projects/cartridge",
     at: (target, changes = {}) => `/${target}${pluginQuery(new URLSearchParams(), { q: query, type, ...changes })}`,
     onChange: () => {},
@@ -33,7 +34,7 @@ async function render(
   });
   const box = document.createElement("div");
   box.append(frag(view.body));
-  return { ...view, html: box.innerHTML, text: `${view.scopes.installed} ${view.scopes.registry} ${box.textContent ?? ""}`.replace(/\s+/g, " ") };
+  return { ...view, box, html: box.innerHTML, text: `${view.scopes.installed} ${view.scopes.registry} ${box.textContent ?? ""}`.replace(/\s+/g, " ") };
 }
 
 describe("a plugins address", () => {
@@ -116,5 +117,31 @@ describe("the plugins page", () => {
     expect(view.text).toContain("Loading plugins…");
     expect(view.scopes.installed).toBe("Installed");
     expect(view.scopes.registry).toBe("Registry 3");
+  });
+
+  test("grouped by type, each type gets a section with its note, in the type filter's order", async () => {
+    const view = await render("installed", { grouped: true });
+    const sections = [...view.box.querySelectorAll("section")];
+    expect(sections.map((section) => section.querySelector("h2")?.textContent)).toEqual(["auth", "interpreter", "library"]);
+    expect(sections.map((section) => section.querySelector(".hv-sub")?.textContent)).toEqual(["External sign-in", "Runs scripts", "Called from scripts"]);
+    expect([...sections[2]!.querySelectorAll("h3 .hv-row-link")].map((a) => a.textContent)).toEqual(["Moderation queue", "Webhook relay", "Atmosphere search"]);
+  });
+
+  test("the registry groups its cards the same way, and ungrouped lists title rows at h2", async () => {
+    const grouped = await render("registry", { grouped: true });
+    expect([...grouped.box.querySelectorAll("section h2")].map((h) => h.textContent)).toEqual(["auth", "interpreter", "library"]);
+    expect(grouped.box.querySelectorAll(".hv-card h3")).toHaveLength(3);
+    const flat = await render("registry");
+    expect(flat.box.querySelector("section")).toBeNull();
+    expect(flat.box.querySelectorAll(".hv-card h2")).toHaveLength(3);
+  });
+
+  test("a plugin with an icon shows it; one without shows its type's glyph on a tile", async () => {
+    const view = await render("installed");
+    const mark = (name: string) => [...view.box.querySelectorAll(".hv-row")].find((row) => row.querySelector(".hv-row-link")?.textContent === name)!.querySelector(".hv-plugin-mark")!;
+    expect(mark("Lua").querySelector("img")?.getAttribute("src")).toStartWith("data:image/svg+xml,");
+    expect(mark("Lua").hasAttribute("data-image")).toBe(true);
+    expect(mark("Steam").querySelector("img")).toBeNull();
+    expect(mark("Steam").querySelector("svg")).not.toBeNull();
   });
 });

@@ -49,6 +49,13 @@ export function typeOptions(types: readonly string[]): { value: string; label: s
   return [{ value: "", label: "All types" }, ...[...new Set(types)].sort().map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))];
 }
 
+/** Plugins in sections by type, in the type filter's order, each keeping the list's order. */
+export function groupByType<P extends { type: string }>(plugins: readonly P[]): [string, P[]][] {
+  const groups = new Map<string, P[]>();
+  for (const p of plugins) groups.set(p.type, [...(groups.get(p.type) ?? []), p]);
+  return [...groups].sort(([a], [b]) => a.localeCompare(b));
+}
+
 const SORTS = ["attention", "name", "version"] as const;
 export type PluginSort = (typeof SORTS)[number];
 export const sortOf = (value: string | null): PluginSort => SORTS.find((s) => s === value) ?? "attention";
@@ -75,7 +82,7 @@ export function sortRegistry(plugins: readonly CataloguePlugin[], isInstalled: (
 }
 
 /** The search's part of a plugins address; a blank value drops its key. */
-export type PluginParams = Partial<Record<"q" | "type" | "sort", string>>;
+export type PluginParams = Partial<Record<"q" | "type" | "sort" | "group", string>>;
 
 export function pluginQuery(current: URLSearchParams, changes: PluginParams): string {
   const params = new URLSearchParams(current);

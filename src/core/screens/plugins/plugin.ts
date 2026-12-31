@@ -474,6 +474,7 @@ onInstance("[data-screen=plugin]", (root, instance, signal) => {
       pluginHeader({
         title: plugin.name,
         lede: plugin.description,
+        look: plugin,
         actions: [
           updatable &&
             button({ variant: "primary", "data-keep": "plugin-update", "data-needs": "plugins:create", onclick: (event: Event) => startUpdate(event.currentTarget as Element) }, `Update to ${plugin.latestVersion}`),

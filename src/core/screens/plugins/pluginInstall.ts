@@ -150,6 +150,7 @@ onInstance("[data-screen=plugin-install]", (root, instance, signal) => {
       pluginHeader({
         title: found.name,
         lede: found.description,
+        look: found,
         meta: installed && badge(`installed ${installed.version}`, "success"),
         actions: installed
           ? h("a", { class: "hv-button hv-button--primary", href: `${basePath}${corePaths.plugin(installed.id)}` }, h("span", { class: "hv-button-body" }, "Open"))

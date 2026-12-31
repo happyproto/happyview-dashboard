@@ -3,7 +3,8 @@ import { badge } from "../../dom/bits";
 import { button, emptyState, fact, h, skeleton, type Child } from "../../dom/h";
 import { failed, type Loaded } from "../../dom/resource";
 import { corePaths } from "../../routes";
-import { installedFrom, listNames, registryKey, searchPlugins, sortInstalled, sortRegistry, typeOptions, type PluginParams, type PluginScope, type PluginSort } from "./rules";
+import { pluginMark, TYPE_NOTES } from "./mark";
+import { groupByType, installedFrom, listNames, registryKey, searchPlugins, sortInstalled, sortRegistry, typeOptions, type PluginParams, type PluginScope, type PluginSort } from "./rules";
 
 export type PluginsState = {
   scope: PluginScope;
@@ -12,6 +13,8 @@ export type PluginsState = {
   query: string;
   type: string;
   sort: PluginSort;
+  /** One section per type. */
+  grouped: boolean;
   basePath: string;
   /** A scope's address with these changes to the search. */
   at: (scope: PluginScope, changes?: PluginParams) => string;
@@ -37,7 +40,7 @@ const link = (to: string, label: string) => h("a", { class: "hv-button hv-button
  * no Figma frame): the core rows and the registry's cards.
  */
 export function pluginsView(s: PluginsState): PluginsView {
-  const { scope, installed, catalogue, query, type, sort, at, onChange } = s;
+  const { scope, installed, catalogue, query, type, sort, grouped, at, onChange } = s;
   const plugins = installed.status === "ready" ? installed.data.plugins : [];
   const listed = catalogue.status === "ready" ? catalogue.data : [];
   const installedReady = installed.status === "ready";
@@ -80,6 +83,88 @@ export function pluginsView(s: PluginsState): PluginsView {
   };
   const inline = (...actions: Child[]) => h("span", { class: "hv-inline" }, actions);
 
+  /** The list, or with `grouped`, a section per type, each with its own list. */
+  const byType = <P extends { type: string }>(items: P[], list: (items: P[], level: "h2" | "h3") => HTMLElement): Child =>
+    grouped
+      ? h(
+          "div",
+          { class: "hv-stack" },
+          groupByType(items).map(([kind, members]) =>
+            h(
+              "section",
+              { class: "hv-section", "aria-labelledby": `plugins-${scope}-${kind}` },
+              h("div", { class: "hv-plugin-group-head" }, h("h2", { id: `plugins-${scope}-${kind}`, class: "hv-section-title" }, kind), TYPE_NOTES[kind] && h("p", { class: "hv-sub" }, TYPE_NOTES[kind])),
+              list(members, "h3"),
+            ),
+          ),
+        )
+      : list(items, "h2");
+
+  const installedRow = (p: InstalledPlugin, level: "h2" | "h3") =>
+    h(
+      "li",
+      null,
+      h(
+        "article",
+        { class: "hv-row" },
+        h(
+          "div",
+          { class: "hv-row-main" },
+          h(
+            "div",
+            { class: "hv-row-head" },
+            h(
+              "div",
+              { class: "hv-plugin-name" },
+              pluginMark(p),
+              h(
+                level,
+                { class: "hv-row-title" },
+                h("a", { class: "hv-row-link", href: `${s.basePath}${corePaths.plugin(p.id)}` }, p.name),
+                h("span", { class: "hv-row-kicker hv-mono" }, p.namespace ?? p.id),
+              ),
+            ),
+            h("span", { class: "hv-inline" }, attention(p).map((a) => badge(a, a === "Update available" || a === "Stable available" ? "accent" : a === "Update needs consent" ? "warning" : "danger")), badge(p.type)),
+          ),
+          h("dl", { class: "hv-facts" }, fact("version", p.version), p.description && fact("does", p.description, true)),
+        ),
+        h("span", { class: "hv-row-open", "aria-hidden": "true" }, "→"),
+      ),
+    );
+
+  const registryCard = (p: CataloguePlugin, level: "h2" | "h3") => {
+    const mine = isInstalled(p);
+    const to = mine ? `${s.basePath}${corePaths.plugin(p.id)}` : p.publisherDid ? `${s.basePath}${corePaths.pluginInstall(p.publisherDid, p.id)}` : null;
+    return h(
+      "li",
+      { "data-key": registryKey(p.publisherDid, p.id) },
+      h(
+        "article",
+        { class: "hv-row hv-card" },
+        h(
+          "div",
+          { class: "hv-row-main" },
+          h(
+            "div",
+            { class: "hv-card-top" },
+            pluginMark(p),
+            h(
+              "div",
+              { class: "hv-card-badges" },
+              mine && badge("installed", "success"),
+              p.official && badge("official", "accent"),
+              p.lifecycleState === "deprecated" && badge("deprecated", "warning"),
+              badge(p.type),
+            ),
+          ),
+          h(level, { class: "hv-row-title" }, to ? h("a", { class: "hv-row-link", href: to }, p.name) : p.name, h("span", { class: "hv-row-kicker hv-mono" }, p.latestVersion ?? "no latest release")),
+          h("p", { class: "hv-sub" }, p.description ?? "No description."),
+          to && h("span", { class: "hv-card-foot", "aria-hidden": "true" }, `${mine ? "Open" : "Install"} →`),
+        ),
+      ),
+    );
+  };
+
   const installedBody = (): Child => {
     if (installed.status === "loading") return skeleton("Loading plugins…", 3);
     if (installed.status === "error") return failed("plugins", installed, s.retry.installed);
@@ -100,36 +185,8 @@ export function pluginsView(s: PluginsState): PluginsView {
         ),
       );
     }
-    return h(
-      "ul",
-      { class: "hv-rows", "data-wide": "grid", "aria-label": "Installed plugins" },
-      installedRows.map((p) =>
-        h(
-          "li",
-          null,
-          h(
-            "article",
-            { class: "hv-row" },
-            h(
-              "div",
-              { class: "hv-row-main" },
-              h(
-                "div",
-                { class: "hv-row-head" },
-                h(
-                  "h2",
-                  { class: "hv-row-title" },
-                  h("a", { class: "hv-row-link", href: `${s.basePath}${corePaths.plugin(p.id)}` }, p.name),
-                  h("span", { class: "hv-row-kicker hv-mono" }, p.namespace ?? p.id),
-                ),
-                h("span", { class: "hv-inline" }, attention(p).map((a) => badge(a, a === "Update available" || a === "Stable available" ? "accent" : a === "Update needs consent" ? "warning" : "danger")), badge(p.type)),
-              ),
-              h("dl", { class: "hv-facts" }, fact("version", p.version), p.description && fact("does", p.description, true)),
-            ),
-            h("span", { class: "hv-row-open", "aria-hidden": "true" }, "→"),
-          ),
-        ),
-      ),
+    return byType(installedRows, (rows, level) =>
+      h("ul", { class: "hv-rows", "data-wide": "grid", "aria-label": grouped ? undefined : "Installed plugins" }, rows.map((p) => installedRow(p, level))),
     );
   };
 
@@ -153,36 +210,8 @@ export function pluginsView(s: PluginsState): PluginsView {
       );
     }
     // A grid of small cards, "Install" at each card's foot.
-    return h(
-      "ul",
-      { class: "hv-cards", "aria-label": "Registry plugins" },
-      registryCards.map((p) => {
-        const mine = isInstalled(p);
-        const to = mine ? `${s.basePath}${corePaths.plugin(p.id)}` : p.publisherDid ? `${s.basePath}${corePaths.pluginInstall(p.publisherDid, p.id)}` : null;
-        return h(
-          "li",
-          { "data-key": registryKey(p.publisherDid, p.id) },
-          h(
-            "article",
-            { class: "hv-row hv-card" },
-            h(
-              "div",
-              { class: "hv-row-main" },
-              h(
-                "div",
-                { class: "hv-card-badges" },
-                mine && badge("installed", "success"),
-                p.official && badge("official", "accent"),
-                p.lifecycleState === "deprecated" && badge("deprecated", "warning"),
-                badge(p.type),
-              ),
-              h("h2", { class: "hv-row-title" }, to ? h("a", { class: "hv-row-link", href: to }, p.name) : p.name, h("span", { class: "hv-row-kicker hv-mono" }, p.latestVersion ?? "no latest release")),
-              h("p", { class: "hv-sub" }, p.description ?? "No description."),
-              to && h("span", { class: "hv-card-foot", "aria-hidden": "true" }, `${mine ? "Open" : "Install"} →`),
-            ),
-          ),
-        );
-      }),
+    return byType(registryCards, (cards, level) =>
+      h("ul", { class: "hv-cards", "aria-label": grouped ? undefined : "Registry plugins" }, cards.map((p) => registryCard(p, level))),
     );
   };
 
