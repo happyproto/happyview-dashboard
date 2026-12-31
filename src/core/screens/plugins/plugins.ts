@@ -27,6 +27,7 @@ onInstance("[data-screen=plugins]", (root, instance, signal) => {
   const status = $<HTMLElement>("[data-slot=status]");
   const typeField = $<HTMLElement>("[data-slot=type-field]");
   const sortField = $<HTMLElement>("[data-slot=sort-field]");
+  const group = $<HTMLButtonElement>("[data-action=group]");
   const body = $<HTMLElement>("[data-slot=body]");
   const fromUrl = $<HTMLDialogElement>("#plugins-from-url");
   const manifest = $<HTMLInputElement>("#plugins-manifest");
@@ -90,6 +91,7 @@ onInstance("[data-screen=plugins]", (root, instance, signal) => {
     { signal },
   );
 
+  group.addEventListener("click", () => change({ group: group.getAttribute("aria-pressed") === "true" ? "" : "type" }), { signal });
   $<HTMLButtonElement>("[data-action=from-url]").addEventListener("click", (event) => openDialog(fromUrl, event.currentTarget as HTMLElement), { signal });
   fromUrl.addEventListener("close", () => (manifest.value = ""), { signal });
   confirming(
@@ -112,6 +114,7 @@ onInstance("[data-screen=plugins]", (root, instance, signal) => {
     const current = params();
     const type = current.get("type") ?? "";
     const sort = sortOf(current.get("sort"));
+    const grouped = current.get("group") === "type";
     const loaded = installed.get();
     $<HTMLElement>("[data-slot=no-key]").hidden = !(loaded.status === "ready" && !loaded.data.encryptionConfigured);
     const view = pluginsView({
@@ -121,6 +124,7 @@ onInstance("[data-screen=plugins]", (root, instance, signal) => {
       query,
       type,
       sort,
+      grouped,
       basePath,
       at,
       onChange: change,
@@ -131,6 +135,8 @@ onInstance("[data-screen=plugins]", (root, instance, signal) => {
     clearTimeout(spoken);
     spoken = setTimeout(() => (status.textContent = view.status), 300);
     typeField.hidden = view.types.length <= 2;
+    group.hidden = typeField.hidden;
+    group.setAttribute("aria-pressed", String(grouped));
     redraw(
       $("[data-slot=type]"),
       !typeField.hidden && choiceMenu({ id: "plugins-type", labelledby: "plugins-type-label", value: type, options: view.types, onSelect: (next) => change({ type: next }) }),

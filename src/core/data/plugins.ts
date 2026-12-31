@@ -51,7 +51,7 @@ export type Acceptance = { capabilities: string[]; collections: Record<string, s
 export type PluginRelease = {
   version: string;
   publishedAt: string | null;
-  /** The version's changelog, markdown as the publisher wrote it (shown as text). */
+  /** The version's changelog, Markdown as the publisher wrote it. */
   notes: string | null;
   state: LifecycleState;
   reason: string | null;

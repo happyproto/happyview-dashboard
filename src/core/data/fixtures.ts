@@ -79,6 +79,10 @@ export const FIXTURE_MODES: FixtureMode[] = ["normal", "empty", "error", "forbid
 const NS = "games.gamesgamesgamesgames";
 const OWNER = { did: "did:plc:ownerfixtureacct2x3y4z5a", handle: "owner.example" };
 const OFFICIAL_PUBLISHER = "did:plc:mo7vq4jbioxwafy5zkcc3eux";
+const svgData = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+const LUA_ICON = svgData('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#000080"/><circle cx="30" cy="34" r="20" fill="#fff"/><circle cx="36" cy="28" r="7" fill="#000080"/><circle cx="52" cy="12" r="7" fill="#fff"/></svg>');
+const LUA_BANNER = svgData('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#000080"/><stop offset="1" stop-color="#3a6df0"/></linearGradient></defs><rect width="1200" height="400" fill="url(#g)"/><circle cx="960" cy="230" r="120" fill="#fff" opacity=".9"/><circle cx="1000" cy="190" r="42" fill="#000080"/><circle cx="1110" cy="90" r="40" fill="#fff" opacity=".9"/></svg>');
+const MEILI_ICON = svgData('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ff5caa"/><path d="M14 46l10-28h8L22 46zm12 0l10-28h8L34 46zm12 0l10-28h4v6l-8 22z" fill="#fff"/></svg>');
 
 /** Display names the instance would read from profile records. */
 const FIXTURE_DISPLAY_NAMES: Record<string, string> = {
@@ -2068,8 +2072,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       channels: { latest: { version: "1.0.0-alpha.10", state: "active", installable: true }, beta: { version: "1.0.0-beta.1", state: "active", installable: true } },
       lifecycleState: "active",
       official: true,
-      iconUrl: null,
-      bannerUrl: null,
+      iconUrl: LUA_ICON,
+      bannerUrl: LUA_BANNER,
       releases: [
         release("1.0.0-beta.1", 2, "## First beta\n\n- Faster table access.\n- `string.format` handles `%q`."),
         release("1.0.0-alpha.10", 6, "Fixes `string.format` with `%q`."),
@@ -2109,7 +2113,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       channels: { latest: { version: "0.3.1", state: "deprecated", installable: true } },
       lifecycleState: "active",
       official: true,
-      iconUrl: null,
+      iconUrl: MEILI_ICON,
       bannerUrl: null,
       releases: [release("0.3.1", 40, null, "deprecated")],
       sections: { description: "Index records into Meilisearch from scripts.\n\n## Usage\n\n```lua\nlocal meili = require(\"meilisearch\")\nmeili.index(\"posts\", record)\n```" },
@@ -2166,8 +2170,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       extensions: ["lua"],
       source: "url",
       url: null,
-      iconUrl: null,
-      bannerUrl: null,
+      iconUrl: LUA_ICON,
+      bannerUrl: LUA_BANNER,
       sha256: null,
       loaded: true,
       beyondConsent: [],
@@ -2241,7 +2245,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       name: "Atmosphere search",
       version: "2.1.0",
       description: "Full-text search over indexed records.",
-      iconUrl: null,
+      iconUrl: MEILI_ICON,
       bannerUrl: null,
       type: "library",
       namespace: "search",

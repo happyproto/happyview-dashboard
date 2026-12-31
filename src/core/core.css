@@ -1039,6 +1039,84 @@ fieldset.hv-section > legend + .hv-search {
 .hv-cards > li {
   display: flex;
 }
+/* A plugin's icon, or its type's glyph on a tile (DECISION, no Figma frame). */
+.hv-plugin-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--hv-radius);
+  color: var(--hv-muted);
+}
+.hv-plugin-mark:not([data-image]) {
+  border: 1px solid var(--hv-border);
+  background: var(--hv-surface);
+}
+.hv-plugin-mark--row {
+  width: 40px;
+  height: 40px;
+}
+.hv-plugin-mark--page {
+  width: 56px;
+  height: 56px;
+}
+.hv-plugin-mark--row .hv-icon {
+  width: 20px;
+  height: 20px;
+}
+.hv-plugin-mark--page .hv-icon {
+  width: 28px;
+  height: 28px;
+}
+.hv-plugin-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hv-plugin-name,
+.hv-plugin-heading {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--hv-space-3);
+  min-width: min(100%, 14rem);
+}
+.hv-plugin-heading {
+  align-items: flex-start;
+  gap: var(--hv-space-4);
+  min-width: 0;
+}
+.hv-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--hv-space-2);
+}
+.hv-card-top > .hv-card-badges {
+  justify-content: flex-end;
+}
+/* The registry's banners are 3:1. */
+.hv-plugin-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hv-space-5);
+}
+.hv-plugin-banner {
+  display: block;
+  width: 100%;
+  max-height: 15rem;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  border-radius: var(--hv-radius-button);
+  background: var(--hv-surface);
+}
+.hv-plugin-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--hv-space-2);
+}
 /* A handle field's suggestions (ActorTypeahead). */
 .hv-typeahead-box {
   position: relative;
