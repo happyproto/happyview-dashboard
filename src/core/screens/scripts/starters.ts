@@ -26,3 +26,8 @@ export function starterFor(starters: Starters, trigger: string, language: string
 
 /** Whether a body is empty or still a starter in any language, so changing the trigger or language may replace it. */
 export const isStarter = (starters: Starters, body: string): boolean => body === "" || Object.values(starters).some((own) => Object.values(own).includes(body));
+
+/** A new script's language: TypeScript, then Lua, then the first installed; TypeScript when none is. */
+export function startingLanguage(installed: readonly string[]): string {
+  return installed.find((l) => l === "typescript") ?? installed.find((l) => l === "lua") ?? installed[0] ?? "typescript";
+}

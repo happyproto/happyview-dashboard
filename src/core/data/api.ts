@@ -1,6 +1,7 @@
 import type { Acceptance, CataloguePlugin, HeldLexicon, InstalledPlugin, LexiconDisposal, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
 import type {
   PermissionTemplate,
+  ProjectModule,
   CodemodResult,
   DerelictHook,
   MetricsStep,
@@ -417,6 +418,8 @@ export interface AdminApi {
    * completes from them; a 404 means no interpreter claims the language, or a release without the route.
    */
   getEditorDeclarations(language: string): Promise<DeclarationFile[]>;
+  /** The deployed project's interpreter modules (GET /admin/scripts/modules); a 404 means a release without the route. */
+  listProjectModules(): Promise<ProjectModule[]>;
   /** Create or replace a script by its id (POST /admin/scripts, an upsert). */
   saveScript(input: ScriptInput): Promise<void>;
   /** Change only the named fields (PATCH /admin/scripts/{id}), so an unchanged body is never rechecked. */

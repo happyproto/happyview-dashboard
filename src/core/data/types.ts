@@ -850,6 +850,12 @@ export type ScriptPatch = { language?: string; body?: string; description?: stri
 
 /** One file of the declarations an interpreter renders for editors: LuaLS `---@meta` files, or `.d.ts` modules. */
 export type DeclarationFile = { path: string; contents: string };
+/** An interpreter module of the deployed project, which scripts import: its project-relative path (`src/lib/format.ts`). */
+export type ProjectModule = { path: string; language: string; source: string };
+/** A project's TypeScript and JavaScript import aliases, as `compilerOptions.paths`, relative to the project root. */
+export type PathAliases = { baseUrl: string | null; paths: Record<string, string[]> };
+/** What a TypeScript or JavaScript editor sees of the deployed project. */
+export type EditorProject = { modules: ProjectModule[]; aliases: PathAliases };
 /**
  * How a client is rate limited: by the instance default, by its
  * own token bucket, or not at all. "off" needs the `rateLimitOff` capability.

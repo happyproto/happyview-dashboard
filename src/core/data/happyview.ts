@@ -2473,6 +2473,11 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
       return wire?.files ?? [];
     },
 
+    async listProjectModules() {
+      const wire = await request<{ path: string; language: string; source: string }[]>("GET", "/admin/scripts/modules");
+      return (wire ?? []).map(({ path, language, source }) => ({ path, language, source }));
+    },
+
     async saveScript(input) {
       await request("POST", "/admin/scripts", {
         id: input.id,

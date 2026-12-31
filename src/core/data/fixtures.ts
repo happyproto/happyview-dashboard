@@ -3190,6 +3190,11 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       });
     },
 
+    listProjectModules: () =>
+      read(() => [
+        { path: "src/lib/format.ts", language: "typescript", source: "export function shout(text: string): string {\n  return `${text.toUpperCase()}!`;\n}\n" },
+      ]),
+
     saveScript: (input) =>
       write(() => {
         refuseRemovedGlobals(input.language, input.body);
