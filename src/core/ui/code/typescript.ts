@@ -13,6 +13,7 @@ import type { IDisposable } from "monaco-editor/editor/editor.api";
 import { javascriptDefaults, ModuleResolutionKind, typescriptDefaults } from "monaco-editor/languages/features/typescript/register";
 import TsWorker from "monaco-editor/language/typescript/ts.worker?worker";
 import type { DeclarationFile, EditorProject } from "../../data/types";
+import { aliasOptions } from "./aliases";
 import { workers } from "./monacoSetup";
 
 workers.typescript = () => new TsWorker();
@@ -68,20 +69,14 @@ export function setProject(project: EditorProject): void {
   if (key === projectKey) return;
   projectKey = key;
   for (const lib of projectLibs.splice(0)) lib.dispose();
-  const { baseUrl, paths: rootRelative } = project.aliases;
-  // Without a baseUrl, TypeScript takes only targets that start with "./" or "../".
-  const paths =
-    baseUrl === null
-      ? Object.fromEntries(Object.entries(rootRelative).map(([pattern, targets]) => [pattern, targets.map((t) => (t.startsWith("./") || t.startsWith("../") ? t : `./${t}`))]))
-      : rootRelative;
+  const aliases = aliasOptions(project.aliases, PROJECT_ROOT);
   for (const defaults of [typescriptDefaults, javascriptDefaults]) {
     const { baseUrl: _baseUrl, pathsBasePath: _pathsBasePath, ...rest } = defaults.getCompilerOptions();
     defaults.setCompilerOptions({
       ...rest,
       allowJs: true,
       moduleResolution: ModuleResolutionKind.Classic,
-      paths,
-      ...(baseUrl === null ? { pathsBasePath: PROJECT_ROOT } : { baseUrl: new URL(baseUrl, PROJECT_ROOT).href }),
+      ...aliases,
     });
     for (const module of project.modules) projectLibs.push(defaults.addExtraLib(module.source, `${PROJECT_ROOT}${module.path}`));
   }
