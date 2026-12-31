@@ -166,7 +166,7 @@ describe("what a plugin needs from its operator", () => {
     const fragment = permissionChange({
       added: [{ name: "record_scripts:named", risk: "high", description: "Runs on record events.", collections: ["app.bsky.feed.post"] }],
       hosts: null,
-      lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [] }],
+      lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [], updatable: false }],
       allowedHosts: [],
       consent: false,
       onConsent: () => {},

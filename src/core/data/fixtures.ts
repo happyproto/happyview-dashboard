@@ -156,7 +156,7 @@ const modqManifest: PluginPreview = {
     requiredByImports: [],
     undeclared: [],
   },
-  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [] }],
+  lexicons: [{ id: "com.example.modq.decision", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [], updatable: false }],
   sha256: "78".repeat(32),
   previewDigest: null,
 };
@@ -171,9 +171,9 @@ const groupsManifest: PluginPreview = {
   allowedHosts: [],
   capabilities: { declared: [{ name: "record_scripts:named", risk: "high", description: "Run its own script on records in the collections it names.", collections: ["org.atgrp.declaration"] }], requiredByImports: [], undeclared: [] },
   lexicons: [
-    { id: "org.atgrp.declaration", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "network" }, match: "extended_by", changes: [] },
-    { id: "org.atgrp.member", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "plugin", id: "moderation-queue" }, match: "identical", changes: [] },
-    { id: "org.atgrp.invite", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [] },
+    { id: "org.atgrp.declaration", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "manual" }, match: "extends", changes: [], updatable: true },
+    { id: "org.atgrp.member", type: "record", status: "shared", indexes: true, backfills: false, heldBy: { kind: "plugin", id: "moderation-queue" }, match: "identical", changes: [], updatable: false },
+    { id: "org.atgrp.invite", type: "record", status: "adds", indexes: true, backfills: false, heldBy: null, match: null, changes: [], updatable: false },
   ],
 };
 /** A URL plugin whose record scripts cover lexicons held here in a different copy. */
@@ -2235,8 +2235,8 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       lexicons: ["com.example.steam.game"],
       droppedLexicons: [],
       shippedLexicons: [
-        { id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [] },
-        { id: "com.example.games.profile", type: "record", status: "held_elsewhere", indexes: true, backfills: true, heldBy: null, match: null, changes: [] },
+        { id: "com.example.steam.game", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [], updatable: false },
+        { id: "com.example.games.profile", type: "record", status: "held_elsewhere", indexes: true, backfills: true, heldBy: null, match: null, changes: [], updatable: false },
       ],
       hooks: [],
     },
@@ -2271,7 +2271,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       capabilities: { declared: [{ name: "log", risk: "low", description: "Write to the event log." }], requiredByImports: [], undeclared: [] },
       lexicons: ["com.example.search.doc"],
       droppedLexicons: ["com.example.search.legacyDoc"],
-      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [] }],
+      shippedLexicons: [{ id: "com.example.search.doc", type: "record", status: "owned", indexes: true, backfills: false, heldBy: null, match: null, changes: [], updatable: false }],
       hooks: [],
     },
     {
@@ -3933,7 +3933,7 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
           hooks: [],
         };
         installed.push(plugin);
-        return structuredClone(plugin);
+        return { ...structuredClone(plugin), notUpdatedLexicons: [] };
       }),
 
     reloadPlugin: (id, input = {}) =>

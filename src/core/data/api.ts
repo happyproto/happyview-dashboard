@@ -1,4 +1,4 @@
-import type { Acceptance, CataloguePlugin, HeldLexicon, InstalledPlugin, LexiconDisposal, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
+import type { Acceptance, CataloguePlugin, HeldLexicon, InstalledPlugin, LexiconDisposal, NotUpdatedLexicon, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
 import type {
   PermissionTemplate,
   EditorDeclarations,
@@ -296,7 +296,8 @@ export interface AdminApi {
   /** What installing would bring: its version, capabilities and secrets. */
   previewPlugin(origin: PluginOrigin): Promise<PluginPreview>;
   /** Install, accepting what its preview showed, and refused if the plugin changed since `previewDigest` was read. */
-  installPlugin(origin: PluginOrigin, accepted: Acceptance, previewDigest?: string | null): Promise<InstalledPlugin>;
+  /** `updateLexicons` names lexicons the preview marked updatable, to update to the plugin's copy first. */
+  installPlugin(origin: PluginOrigin, accepted: Acceptance, previewDigest?: string | null, updateLexicons?: readonly string[]): Promise<InstalledPlugin & { notUpdatedLexicons: NotUpdatedLexicon[] }>;
   /**
    * Update, switch channel, or reload. `registry` picks another version of a
    * registry plugin; without it, the plugin is reloaded as it is.

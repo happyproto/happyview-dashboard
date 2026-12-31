@@ -166,10 +166,12 @@ export type LexiconsInput = {
   installed: boolean;
   recordScripts: readonly string[];
   href?: (id: string) => string;
+  /** On an install, the updatable lexicons chosen to take the plugin's copy. */
+  update?: { chosen: ReadonlySet<string>; toggle: (id: string, on: boolean) => void };
 };
 
 /** Every lexicon it ships, where each stands here, and what removing the plugin does to them. */
-export function lexiconsPanel({ lexicons, installed, recordScripts, href }: LexiconsInput): Child[] {
+export function lexiconsPanel({ lexicons, installed, recordScripts, href, update }: LexiconsInput): Child[] {
   if (lexicons.length === 0) return [h("p", null, "It ships no lexicons.")];
   const scripted = new Set(recordScripts);
   const others = lexicons.some((l) => l.status === "held_elsewhere" || l.status === "shared");
@@ -195,7 +197,19 @@ export function lexiconsPanel({ lexicons, installed, recordScripts, href }: Lexi
                 l.type && h("span", { class: "hv-sub hv-plugin-under" }, l.type),
                 l.changes.length > 0 && h("ul", { class: "hv-plugin-list hv-sub", role: "list", "aria-label": "How its copy differs" }, l.changes.map((c) => h("li", null, changeText(c)))),
               ),
-              h("td", null, lexiconStanding(l, installed)),
+              h(
+                "td",
+                null,
+                lexiconStanding(l, installed),
+                update &&
+                  l.updatable &&
+                  h(
+                    "label",
+                    { class: "hv-check hv-plugin-under", "data-needs": "lexicons:create" },
+                    h("input", { type: "checkbox", checked: update.chosen.has(l.id), "data-keep": `update-${l.id}`, onchange: (event: Event) => update.toggle(l.id, (event.currentTarget as HTMLInputElement).checked) }),
+                    h("span", null, "Update this instance's copy to the plugin's version?"),
+                  ),
+              ),
               h("td", null, inline([l.indexes ? "indexed" : "not indexed", l.backfills && "backfilled", scripted.has(l.id) && badge("record script", "warning")].filter(Boolean))),
             ),
           ),
