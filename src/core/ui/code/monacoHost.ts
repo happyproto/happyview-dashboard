@@ -1,4 +1,4 @@
-import type { DeclarationFile } from "../../data/types";
+import type { DeclarationFile, EditorProject } from "../../data/types";
 import { registerLuaBasics } from "./lua/basics";
 import { registerLuaProviders, type LuaEditorState } from "./lua/providers";
 import { readDeclarations } from "./lua/read";
@@ -21,6 +21,8 @@ export type EditorState = {
   declarations: DeclarationFile[];
   /** The script's id (`<trigger>:<nsid>`), which types a Lua handler's `input` and `ctx`. */
   trigger?: string;
+  /** The deployed project's modules and import aliases, which a TS or JS script imports through. */
+  project?: EditorProject;
 };
 
 export type MountedEditor = {
@@ -31,6 +33,7 @@ export type MountedEditor = {
   setDescribedBy(id: string | undefined): void;
   setDeclarations(files: DeclarationFile[]): void;
   setTrigger(trigger: string | undefined): void;
+  setProject(project: EditorProject): void;
   focus(): void;
   goToLine(line: number): void;
   dispose(): void;
@@ -170,10 +173,12 @@ export function mountEditor(el: HTMLElement, state: EditorState, onChange: (valu
     declared?.dispose();
     declared = undefined;
     const current = state.language;
-    if (!isScript(current) || state.declarations.length === 0) return;
+    if (!isScript(current) || (state.declarations.length === 0 && !state.project)) return;
     loadTypeScript().then(
       (ts) => {
-        if (round === declaring && !model.isDisposed()) declared = ts.addDeclarations(current, state.declarations);
+        if (round !== declaring || model.isDisposed()) return;
+        if (state.project) ts.setProject(state.project);
+        declared = ts.addDeclarations(current, state.declarations);
       },
       () => {},
     );
@@ -210,6 +215,10 @@ export function mountEditor(el: HTMLElement, state: EditorState, onChange: (valu
     },
     setTrigger(trigger) {
       lua.trigger = trigger;
+    },
+    setProject(project) {
+      state.project = project;
+      declare();
     },
     focus: () => instance.focus(),
     goToLine(line) {

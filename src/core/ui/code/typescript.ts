@@ -6,12 +6,14 @@
  *
  * The interpreter's `.d.ts` files go in as extra libraries under
  * file:///happyview-types/, so `import type { QueryCtx } from "happyview:ctx"`
- * resolves.
+ * resolves. The project's modules go in under file:///project/, where its
+ * import aliases point.
  */
 import type { IDisposable } from "monaco-editor/editor/editor.api";
-import { javascriptDefaults, typescriptDefaults } from "monaco-editor/languages/features/typescript/register";
+import { javascriptDefaults, ModuleResolutionKind, typescriptDefaults } from "monaco-editor/languages/features/typescript/register";
 import TsWorker from "monaco-editor/language/typescript/ts.worker?worker";
-import type { DeclarationFile } from "../../data/types";
+import type { DeclarationFile, EditorProject } from "../../data/types";
+import { aliasOptions } from "./aliases";
 import { workers } from "./monacoSetup";
 
 workers.typescript = () => new TsWorker();
@@ -49,4 +51,33 @@ export function addDeclarations(language: "typescript" | "javascript", files: De
       }
     },
   };
+}
+
+/** Where the project's files sit for the worker: the project root. */
+const PROJECT_ROOT = "file:///project/";
+
+/** The project's modules, shared by every editor on the page. */
+let projectLibs: IDisposable[] = [];
+let projectKey = "";
+
+/**
+ * Give both languages the project's modules and its aliases. Like HappyView, the resolution
+ * finds no directory index file, so `@/lib` does not resolve to src/lib/index.ts.
+ */
+export function setProject(project: EditorProject): void {
+  const key = JSON.stringify(project);
+  if (key === projectKey) return;
+  projectKey = key;
+  for (const lib of projectLibs.splice(0)) lib.dispose();
+  const aliases = aliasOptions(project.aliases, PROJECT_ROOT);
+  for (const defaults of [typescriptDefaults, javascriptDefaults]) {
+    const { baseUrl: _baseUrl, pathsBasePath: _pathsBasePath, ...rest } = defaults.getCompilerOptions();
+    defaults.setCompilerOptions({
+      ...rest,
+      allowJs: true,
+      moduleResolution: ModuleResolutionKind.Classic,
+      ...aliases,
+    });
+    for (const module of project.modules) projectLibs.push(defaults.addExtraLib(module.source, `${PROJECT_ROOT}${module.path}`));
+  }
 }

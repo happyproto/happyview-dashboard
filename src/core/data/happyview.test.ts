@@ -622,8 +622,16 @@ describe("editor declarations", () => {
   test("reads the files, revalidating against the ETag every time", async () => {
     const files = [{ path: "happyview/db.lua", contents: "---@meta happyview.db" }];
     const { api, calls } = fakeInstance({ "GET /admin/editor/declarations": { body: { language_id: "lua", files, notes: [] } } });
-    expect(await api.getEditorDeclarations("lua")).toEqual(files);
+    expect(await api.getEditorDeclarations("lua")).toEqual({ files, aliases: undefined });
     expect(calls).toEqual([{ method: "GET", url: "/admin/editor/declarations?language=lua", body: undefined, cache: "no-cache" }]);
+  });
+
+  test("reads the project's aliases, none, or a release that doesn't say", async () => {
+    const paths = { base_url: null, paths: { "@/*": ["src/*"] }, source: null };
+    const answer = (body: object) => fakeInstance({ "GET /admin/editor/declarations": { body: { language_id: "typescript", files: [], ...body } } }).api;
+    expect((await answer({ paths }).getEditorDeclarations("typescript")).aliases).toEqual({ baseUrl: null, paths: { "@/*": ["src/*"] } });
+    expect((await answer({ paths: null }).getEditorDeclarations("typescript")).aliases).toBeNull();
+    expect((await answer({}).getEditorDeclarations("typescript")).aliases).toBeUndefined();
   });
 
   test("a release without the route answers 404", async () => {

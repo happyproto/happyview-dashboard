@@ -3186,9 +3186,15 @@ export function createFixtureAdapter(options: FixtureOptions = {}): AdminApi {
       const files = await import("./declarations/fixture").then((m) => m.fixtureDeclarations(language));
       return read(() => {
         if (!files) throw new AdminApiError("not-found", `No interpreter for the language '${language}'.`, { status: 404 });
-        return files;
+        const aliases = language === "typescript" || language === "javascript" ? { baseUrl: null, paths: { "@/*": ["src/*"] } } : null;
+        return { files, aliases };
       });
     },
+
+    listProjectModules: () =>
+      read(() => [
+        { path: "src/lib/format.ts", language: "typescript", source: "export function shout(text: string): string {\n  return `${text.toUpperCase()}!`;\n}\n" },
+      ]),
 
     saveScript: (input) =>
       write(() => {

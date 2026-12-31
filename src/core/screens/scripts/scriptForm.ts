@@ -13,10 +13,11 @@ import type { CoreInstance } from "../../shell/instance";
 import { onInstance, relativePath } from "../../shell/instanceFrame";
 import { codeEditor, editorLanguage } from "../../ui/code/editor";
 import { followDeclarations } from "./editorDeclarations";
+import { followProject } from "./editorProject";
 import { noteAddedScript, returnLexicon } from "./added";
 import { migrateDialog } from "./migrate";
 import { STARTER_FILES } from "./starterFiles";
-import { isStarter, starterFor, startersFrom } from "./starters";
+import { isStarter, starterFor, startersFrom, startingLanguage } from "./starters";
 import { DESCRIPTION_MAX, hookChoices, lexiconsFor, SCRIPT_TRIGGERS, saveScriptEdit, scriptProblem, TRIGGER_OPTIONS, type HookChoice } from "./rules";
 
 type Loaded = { lexicons: LexiconSummary[]; scripts: { id: string }[]; languages: string[]; script: ScriptDetail | null; hooks: HookChoice[] };
@@ -118,7 +119,7 @@ function form(
 
   const trigger: ScriptTrigger =
     start.kind === "lexicon" || start.kind === "event" ? start.trigger : start.kind === "actor" ? "labeler.apply" : start.kind === "job" ? "job.run" : start.kind === "hook" ? "hook" : "record.index";
-  const startLanguage = script?.language ?? (languages.length === 0 || languages.includes("lua") ? "lua" : languages[0]!);
+  const startLanguage = script?.language ?? startingLanguage(languages);
   const initial: Fields = {
     trigger,
     nsid: start.kind === "lexicon" ? start.nsid : start.kind === "actor" ? ACTOR_SUFFIX : "",
@@ -140,7 +141,11 @@ function form(
   let refused: string[] | null = null;
   const refusedSlot = $<HTMLElement>("[data-slot=refused]");
   let stopDeclarations = () => {};
-  signal.addEventListener("abort", () => stopDeclarations());
+  let stopProject = () => {};
+  signal.addEventListener("abort", () => {
+    stopDeclarations();
+    stopProject();
+  });
 
   const editor = codeEditor(
     {
@@ -311,7 +316,9 @@ function form(
     );
     editor.language(editorLanguage(fields.language));
     stopDeclarations();
+    stopProject();
     stopDeclarations = followDeclarations(api, fields.language, (files) => editor.declarations(files));
+    stopProject = followProject(api, fields.language, (project) => editor.project(project));
   };
 
   function sync(): void {

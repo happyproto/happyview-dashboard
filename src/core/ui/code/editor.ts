@@ -1,4 +1,4 @@
-import type { DeclarationFile } from "../../data/types";
+import type { DeclarationFile, EditorProject } from "../../data/types";
 import { h } from "../../dom/h";
 import type { EditorLanguage, EditorMark, EditorState, MountedEditor } from "./monacoHost";
 
@@ -18,6 +18,7 @@ export type CodeEditor = {
   describedBy(id: string | undefined): void;
   declarations(files: DeclarationFile[]): void;
   trigger(trigger: string | undefined): void;
+  project(project: EditorProject): void;
   focus(): void;
   goToLine(line: number): void;
 };
@@ -83,6 +84,10 @@ export function codeEditor(
     trigger(trigger) {
       state.trigger = trigger;
       mounted?.setTrigger(trigger);
+    },
+    project(project) {
+      state.project = project;
+      mounted?.setProject(project);
     },
     focus: () => {
       if (mounted) mounted.focus();
