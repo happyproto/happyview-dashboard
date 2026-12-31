@@ -2469,8 +2469,12 @@ export function createHappyViewAdapter(options: HappyViewAdapterOptions): AdminA
 
     async getEditorDeclarations(language) {
       // The answer carries an ETag: revalidate on every call, so an unchanged rendering is a 304.
-      const wire = await request<{ files?: DeclarationFile[] }>("GET", `/admin/editor/declarations?language=${enc(language)}`, undefined, { cache: "no-cache" });
-      return wire?.files ?? [];
+      type WirePaths = { base_url: string | null; paths: Record<string, string[]> };
+      const wire = await request<{ files?: DeclarationFile[]; paths?: WirePaths | null }>("GET", `/admin/editor/declarations?language=${enc(language)}`, undefined, {
+        cache: "no-cache",
+      });
+      const paths = wire?.paths;
+      return { files: wire?.files ?? [], aliases: paths && { baseUrl: paths.base_url, paths: paths.paths } };
     },
 
     async listProjectModules() {

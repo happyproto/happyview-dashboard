@@ -1,5 +1,5 @@
 import { AdminApiError, type AdminApi } from "../../data/api";
-import type { DeclarationFile } from "../../data/types";
+import type { DeclarationFile, PathAliases } from "../../data/types";
 
 /**
  * Everything HappyView-specific the script editor knows comes from here: the
@@ -14,7 +14,7 @@ const TYPED = new Set(["lua", "typescript", "javascript"]);
 /** One empty list, so an editor watching the result sees no change. */
 const NONE: DeclarationFile[] = [];
 
-type Entry = { files: DeclarationFile[]; pending?: Promise<DeclarationFile[]> };
+type Entry = { files: DeclarationFile[]; aliases: PathAliases | null | undefined; pending?: Promise<DeclarationFile[]> };
 
 /** Per instance and language: the last rendering, and the request in flight, which editors opening together share. */
 const cache = new WeakMap<AdminApi, Map<string, Entry>>();
@@ -23,13 +23,18 @@ function entryFor(api: AdminApi, language: string): Entry {
   let byLanguage = cache.get(api);
   if (!byLanguage) cache.set(api, (byLanguage = new Map()));
   let entry = byLanguage.get(language);
-  if (!entry) byLanguage.set(language, (entry = { files: NONE }));
+  if (!entry) byLanguage.set(language, (entry = { files: NONE, aliases: undefined }));
   return entry;
 }
 
 /** What the editor can show before the fresh answer arrives: the last rendering, or none. */
 export function lastDeclarations(api: AdminApi, language: string): DeclarationFile[] {
   return cache.get(api)?.get(language)?.files ?? NONE;
+}
+
+/** The project's aliases from the last rendering: null for none, undefined when the instance hasn't said. */
+export function lastAliases(api: AdminApi, language: string): PathAliases | null | undefined {
+  return cache.get(api)?.get(language)?.aliases;
 }
 
 /**
@@ -44,9 +49,15 @@ export function loadDeclarations(api: AdminApi, language: string): Promise<Decla
     .getEditorDeclarations(language)
     .then(
       // An unchanged rendering keeps its old list, so editors don't redo their completion data.
-      (files) => (entry.files = JSON.stringify(files) === JSON.stringify(entry.files) ? entry.files : files),
+      ({ files, aliases }) => {
+        entry.aliases = aliases;
+        return (entry.files = JSON.stringify(files) === JSON.stringify(entry.files) ? entry.files : files);
+      },
       (cause: unknown) => {
-        if (cause instanceof AdminApiError && cause.status === 404) entry.files = NONE;
+        if (cause instanceof AdminApiError && cause.status === 404) {
+          entry.files = NONE;
+          entry.aliases = undefined;
+        }
         return entry.files;
       },
     )

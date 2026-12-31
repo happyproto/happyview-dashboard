@@ -1,6 +1,7 @@
 import type { Acceptance, CataloguePlugin, HeldLexicon, InstalledPlugin, LexiconDisposal, PluginOrigin, PluginPreview, PluginSettings } from "./plugins";
 import type {
   PermissionTemplate,
+  EditorDeclarations,
   ProjectModule,
   CodemodResult,
   DerelictHook,
@@ -35,7 +36,6 @@ import type {
   RevokedClientSecret,
   ScriptInput,
   ScriptPatch,
-  DeclarationFile,
   IngestMetric,
   ServiceIdentity,
   SpaceDetail,
@@ -417,7 +417,7 @@ export interface AdminApi {
    * the instance (GET /admin/editor/declarations, since HappyView 3.0.0-alpha.34). The script editor
    * completes from them; a 404 means no interpreter claims the language, or a release without the route.
    */
-  getEditorDeclarations(language: string): Promise<DeclarationFile[]>;
+  getEditorDeclarations(language: string): Promise<EditorDeclarations>;
   /** The deployed project's interpreter modules (GET /admin/scripts/modules); a 404 means a release without the route. */
   listProjectModules(): Promise<ProjectModule[]>;
   /** Create or replace a script by its id (POST /admin/scripts, an upsert). */

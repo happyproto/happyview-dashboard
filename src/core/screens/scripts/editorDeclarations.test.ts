@@ -8,7 +8,7 @@ const fakeApi = (answer: (language: string, call: number) => Promise<Declaration
   const api = {
     getEditorDeclarations: (language: string) => {
       calls.push(language);
-      return answer(language, calls.length);
+      return answer(language, calls.length).then((files) => ({ files, aliases: undefined }));
     },
   } as unknown as AdminApi;
   return { api, calls };
