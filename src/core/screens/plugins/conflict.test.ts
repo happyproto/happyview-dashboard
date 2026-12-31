@@ -29,7 +29,7 @@ const sheet = async (refusal: AdminApiError) => {
   const slot = document.createElement("div");
   const confirm = document.createElement("dialog");
   confirm.innerHTML = `<h2 class="hv-dialog-title"></h2><div class="hv-dialog-body"><p data-slot="body"></p><p data-slot="error"></p></div><button data-confirm><span class="hv-button-body"><span></span></span></button>`;
-  installPreview(slot, { api, basePath: "", project: groups, copy: document.createElement("template"), confirm }, new AbortController().signal);
+  installPreview(slot, { api, basePath: "", project: groups, copy: document.createElement("template"), confirm, mayDeclare: true }, new AbortController().signal);
   await new Promise((resolve) => setTimeout(resolve, 0));
   return slot;
 };

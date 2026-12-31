@@ -32,7 +32,7 @@ describe("previewing a version this HappyView can't run", () => {
     const slot = document.createElement("div");
     const confirm = document.createElement("dialog");
     confirm.innerHTML = `<h2 class="hv-dialog-title"></h2><div class="hv-dialog-body"><p data-slot="body"></p><p data-slot="error"></p></div><button data-confirm><span class="hv-button-body"><span></span></span></button>`;
-    installPreview(slot, { api, basePath: "", project: spaces, copy: document.createElement("template"), confirm }, new AbortController().signal);
+    installPreview(slot, { api, basePath: "", project: spaces, copy: document.createElement("template"), confirm, mayDeclare: true }, new AbortController().signal);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(slot.textContent).toContain("Needs a newer HappyView");
     expect(slot.textContent).toContain("this instance runs 3.0.0-beta.49");

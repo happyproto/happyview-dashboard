@@ -133,6 +133,8 @@ export type LexiconDetail = LexiconSummary & {
   settings: LexiconSettings;
   /** DNS resolution for the authority: the record to create, and whether it matches. */
   resolution?: Resolution;
+  /** The installed plugins that declare it as a network lexicon. */
+  declaredBy: string[];
 };
 
 export type Resolution = {

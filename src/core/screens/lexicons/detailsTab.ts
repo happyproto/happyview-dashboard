@@ -44,6 +44,11 @@ export function detailsTab(lexicon: LexiconDetail, { api, basePath }: CoreInstan
     fact("type", typeLabel(lexicon.type).toLowerCase()),
     fact("source", sourceText(lexicon, basePath)),
     lexicon.source === "network" && lexicon.authorityDid && fact("fetched from", identity(api, undefined, lexicon.authorityDid)),
+    lexicon.declaredBy.length > 0 &&
+      fact(
+        "declared by",
+        h("ul", { class: "hv-plugin-list", role: "list" }, lexicon.declaredBy.map((id) => h("li", null, h("a", { href: `${basePath}${corePaths.plugin(id)}` }, id)))),
+      ),
     lexicon.lastFetchedAt && fact("last fetched", stacked(lexicon.lastFetchedAt)),
     lexicon.updatedAt && fact("updated at", [stacked(lexicon.updatedAt), lexicon.revision ? sub(`revision ${lexicon.revision}`) : null]),
     lexicon.type === "record" &&

@@ -185,6 +185,8 @@ export type PluginPreview = {
   allowedHosts: string[];
   capabilities: CapabilityReport;
   lexicons: ShippedLexicon[];
+  /** The network lexicons it declares, as their authorities publish them now. */
+  networkLexicons: DeclaredLexicon[];
   sha256: string;
   /** Sent back with the install or reload made from this preview; null from a HappyView that doesn't answer one. */
   previewDigest: string | null;
@@ -241,13 +243,13 @@ export const newLexicons = (installed: readonly ShippedLexicon[], next: readonly
 export const installedLexicons = (plugin: Pick<InstalledPlugin, "lexicons" | "droppedLexicons">): string[] => [...new Set([...plugin.lexicons, ...plugin.droppedLexicons])];
 
 /** An acceptance of everything `report` declares and `lexicons` ships, as the consent showed it. */
-export function acceptance(report: CapabilityReport, lexicons: ShippedLexicon[]): Acceptance {
+export function acceptance(report: CapabilityReport, lexicons: ShippedLexicon[], declared: readonly DeclaredLexicon[] = []): Acceptance {
   const caps = capabilitiesByRisk(report);
   return {
     capabilities: caps.map((c) => c.name),
     collections: Object.fromEntries(caps.filter((c) => c.collections?.length).map((c) => [c.name, c.collections!])),
     hosts: caps.flatMap((c) => c.hosts ?? []),
-    lexicons: lexicons.map((l) => l.id),
+    lexicons: [...lexicons.map((l) => l.id), ...declared.map((d) => d.nsid)],
   };
 }
 
@@ -370,6 +372,49 @@ export const toRelease = (r: WireRelease): PluginRelease => ({
 export const INCOMPATIBLE = "IncompatibleHappyView";
 export const LEXICON_CONFLICT = "LexiconConflict";
 export const NOT_INSTALLABLE_HERE = "NotInstallableHere";
+
+/** A network lexicon a plugin declares: installing tracks it from its authority. */
+export type DeclaredLexicon = {
+  nsid: string;
+  authorityDid: string | null;
+  /** The CID its authority publishes now. */
+  cid: string | null;
+  /** The CID the plugin pins it to. */
+  pinned: string | null;
+  /** The plugin ships a copy to fall back on. */
+  bundled: boolean;
+  heldBy: LexiconHolder | null;
+  match: LexiconMatch | "incompatible" | null;
+  changes: LexiconChange[];
+  /** Why installing would be refused for it. */
+  problem: string | null;
+  /** What installing leaves as it is, for one already tracked here. */
+  note: string | null;
+};
+
+const text = (wire: unknown): string | null => (typeof wire === "string" && wire ? wire : null);
+
+export const toDeclared = (wire: unknown): DeclaredLexicon[] =>
+  Array.isArray(wire)
+    ? wire.flatMap((d: Record<string, unknown> | null) =>
+        d && typeof d.nsid === "string"
+          ? [
+              {
+                nsid: d.nsid,
+                authorityDid: text(d.authority_did),
+                cid: text(d.cid),
+                pinned: text(d.pinned),
+                bundled: d.bundled === true,
+                heldBy: toHolder(d.held_by),
+                match: d.match === "incompatible" ? "incompatible" : toMatch(d.match),
+                changes: toChanges(d.changes),
+                problem: text(d.problem),
+                note: text(d.note),
+              },
+            ]
+          : [],
+      )
+    : [];
 
 const HOLDER_KINDS: ReadonlySet<string> = new Set<LexiconHolder["kind"]>(["project", "manual", "network", "plugin"]);
 
@@ -520,6 +565,7 @@ export type WirePreview = {
   allowed_hosts?: string[];
   capabilities?: WireReport;
   lexicons?: WireShipped[];
+  network_lexicons?: unknown;
   sha256: string;
   preview_digest?: string;
   registry?: { did: string; name: string; channel: string | null; version: string; state: string };
@@ -539,6 +585,7 @@ export const toPreview = (p: WirePreview): PluginPreview => ({
   allowedHosts: p.allowed_hosts ?? [],
   capabilities: toReport(p.capabilities),
   lexicons: (p.lexicons ?? []).map(toShipped),
+  networkLexicons: toDeclared(p.network_lexicons),
   sha256: p.sha256,
   previewDigest: p.preview_digest ?? null,
   registry: p.registry,

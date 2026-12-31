@@ -42,7 +42,7 @@ export async function reloadInstalled(api: ReloadApi, plugin: InstalledPlugin): 
  */
 export async function reloadPreviewed(api: ReloadApi, id: string, preview: PluginPreview): Promise<InstalledPlugin> {
   try {
-    return await api.reloadPlugin(id, { accepted: acceptance(preview.capabilities, preview.lexicons), previewDigest: preview.previewDigest });
+    return await api.reloadPlugin(id, { accepted: acceptance(preview.capabilities, preview.lexicons, preview.networkLexicons), previewDigest: preview.previewDigest });
   } catch (cause) {
     if (isConsentRefusal(cause) || isPreviewChanged(cause)) throw new Error("Its manifest changed again since it was read. Reload again to see what it asks for now.");
     throw cause;

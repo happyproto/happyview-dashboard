@@ -1737,6 +1737,13 @@ fieldset.hv-section > legend + .hv-search {
 .hv-plugin-under {
   display: block;
 }
+.hv-plugin-truncate {
+  display: block;
+  max-inline-size: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hv-plugin-secret {
   display: flex;
   flex-wrap: wrap;
