@@ -17,11 +17,11 @@ test.describe("Script validation reaches the interpreter", () => {
   });
 
   test("a refusal from the interpreter is the message the operator sees", async ({ api }) => {
-    const missingHandle = await api.post("/admin/scripts", { data: { id: ID, body: "local x = 1\n" } });
+    const missingHandle = await api.post("/admin/scripts", { data: { id: ID, script_type: "lua", body: "local x = 1\n" } });
     expect(missingHandle.status()).toBe(400);
     expect((await missingHandle.json()).error).toBe("script must define a handle() function");
 
-    const willNotParse = await api.post("/admin/scripts", { data: { id: ID, body: "function handle(\n" } });
+    const willNotParse = await api.post("/admin/scripts", { data: { id: ID, script_type: "lua", body: "function handle(\n" } });
     expect(willNotParse.status()).toBe(400);
     expect((await willNotParse.json()).error).toContain("script compilation failed");
 
@@ -29,7 +29,7 @@ test.describe("Script validation reaches the interpreter", () => {
   });
 
   test("a body the interpreter accepts is stored", async ({ api }) => {
-    const saved = await api.post("/admin/scripts", { data: { id: ID, body: "function handle(input, ctx)\n  return input\nend\n" } });
+    const saved = await api.post("/admin/scripts", { data: { id: ID, script_type: "lua", body: "function handle(input, ctx)\n  return input\nend\n" } });
     expect(saved.status()).toBe(201);
     expect((await saved.json()).runnable).toBe(true);
   });

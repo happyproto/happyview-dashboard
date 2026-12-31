@@ -36,7 +36,7 @@ test.describe("A job script", () => {
   });
 
   test("shows in the scripts list", async ({ page, api }) => {
-    expect((await api.post("/admin/scripts", { data: { id: ID, body: "function handle()\n  return { ok = true }\nend" } })).ok()).toBe(true);
+    expect((await api.post("/admin/scripts", { data: { id: ID, script_type: "lua", body: "function handle()\n  return { ok = true }\nend" } })).ok()).toBe(true);
     await page.goto("/dashboard/scripts");
     await page.getByRole("searchbox", { name: "Search" }).fill(JOB_TYPE);
     const row = page.getByRole("list", { name: "Scripts" }).getByRole("listitem").filter({ hasText: JOB_TYPE });

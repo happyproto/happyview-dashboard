@@ -8,7 +8,7 @@ async function seedScript(api: APIRequestContext) {
     data: { lexicon_json: { lexicon: 1, id: NSID, defs: { main: { type: "record", key: "tid", record: { type: "object", properties: { title: { type: "string" } } } } } }, backfill: false },
   });
   if (!lexicon.ok() && !(await lexicon.text()).includes("already exists")) throw new Error(`Failed to seed lexicon: ${lexicon.status()}`);
-  const script = await api.post("/admin/scripts", { data: { id: ID, body: "function handle(record)\n  return record\nend" } });
+  const script = await api.post("/admin/scripts", { data: { id: ID, script_type: "lua", body: "function handle(record)\n  return record\nend" } });
   if (!script.ok() && !(await script.text()).includes("already exists")) throw new Error(`Failed to seed script: ${script.status()}`);
 }
 

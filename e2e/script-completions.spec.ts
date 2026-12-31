@@ -64,6 +64,7 @@ test.describe("Script editor completions", () => {
     const saved = await api.post("/admin/scripts", {
       data: {
         id: ID,
+        script_type: "lua",
         body: 'local db = require("happyview.db")\n\nfunction handle(input, ctx)\n  return {}\nend\n',
       },
     });
